@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:apix/apix.dart';
+import 'package:apix/src/observability/trace_lifecycle_record.dart';
 import 'package:apix/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -84,6 +85,79 @@ void main() {
       expect(spans.single.context.description, 'GET /users/42');
       expect(spans.single.data['http.response.status_code'], 200);
       expect(spans.single.status, const SpanStatus.ok());
+    });
+  });
+
+  group('static lifecycle, no transaction bound', () {
+    // What Sentry's SDK logs about itself; `@internal`, but the only place
+    // the unsupported-API warning lands, and it is what this group measures.
+    late List<String> sdkLog;
+
+    setUp(() async {
+      await initSentry(SentryTraceLifecycle.static);
+      sdkLog = [];
+      // ignore: invalid_use_of_internal_member
+      SentryInternalLogger.configure(
+        isEnabled: true,
+        logOutput: ({
+          required name,
+          required level,
+          required message,
+          error,
+          stackTrace,
+        }) =>
+            sdkLog.add(message),
+      );
+    });
+
+    tearDown(() {
+      // ignore: invalid_use_of_internal_member
+      SentryInternalLogger.configure(isEnabled: false);
+      TraceLifecycleRecord.configured = null;
+    });
+
+    Iterable<String> unsupportedWarnings() =>
+        sdkLog.where((m) => m.contains('span creation is not supported'));
+
+    test('under SentrySetup, nothing is traced and nothing is logged',
+        () async {
+      // The same path SentrySetup.init takes, with the lifecycle chosen the
+      // way an app chooses it: in configureOptions.
+      SentrySetup.configureForTesting(
+        SentryFlutterOptions(),
+        SentrySetupOptions(
+          dsn: 'https://public@example.test/1',
+          environment: 'production',
+          configureOptions: (o) =>
+              o.traceLifecycle = SentryTraceLifecycle.static,
+        ),
+      );
+      // configureForTesting turns the SDK's own debug log on or off; the
+      // capture above has to survive it.
+      // ignore: invalid_use_of_internal_member
+      SentryInternalLogger.configure(isEnabled: true);
+
+      await client().get<dynamic>('/users/42');
+      await client().get<dynamic>('/users/42');
+      await pumpEventQueue();
+
+      expect(httpSpans(), isEmpty);
+      expect(transactions, isEmpty);
+      expect(unsupportedWarnings(), isEmpty,
+          reason: 'as in 5.x: no transaction, no span — and no call to the '
+              'streaming API, which only logs that it is unsupported here');
+    });
+
+    test('the log above can see that warning', () async {
+      // The instrument's proof: with the lifecycle unknown to apix — Sentry
+      // initialised directly — the streaming API is asked, and says so.
+      TraceLifecycleRecord.configured = null;
+
+      await client().get<dynamic>('/users/42');
+      await pumpEventQueue();
+
+      expect(httpSpans(), isEmpty);
+      expect(unsupportedWarnings(), hasLength(1));
     });
   });
 

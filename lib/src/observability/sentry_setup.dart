@@ -5,6 +5,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../errors/api_exception.dart';
 import '../errors/network_exception.dart';
+import 'trace_lifecycle_record.dart';
 
 /// Configuration options for Sentry initialization.
 class SentrySetupOptions {
@@ -285,6 +286,9 @@ class SentrySetup {
         if (kDebugMode) rethrow;
       }
     }
+
+    // Read last, so a lifecycle chosen in configureOptions is the one seen.
+    TraceLifecycleRecord.configured = sentryOptions.traceLifecycle;
   }
 
   /// Resets the one-shot guard. Test-only.
