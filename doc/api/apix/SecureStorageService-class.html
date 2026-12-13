@@ -54,7 +54,7 @@
 
     
 <section class="desc markdown">
-  <p>A wrapper service for <a href="https://pub.dev/documentation/flutter_secure_storage/10.3.4/flutter_secure_storage/FlutterSecureStorage-class.html">FlutterSecureStorage</a> providing simplified
+  <p>A wrapper service for <a href="https://pub.dev/documentation/flutter_secure_storage/11.2.0/flutter_secure_storage/FlutterSecureStorage-class.html">FlutterSecureStorage</a> providing simplified
 secure key-value storage operations.</p>
 <p>This service abstracts the underlying secure storage implementation,
 allowing for easy injection and testing.</p>
@@ -73,7 +73,7 @@ await storage.delete('api_key');
 // Clear all values
 await storage.deleteAll();
 </code></pre>
-<p>You can also inject a custom <a href="https://pub.dev/documentation/flutter_secure_storage/10.3.4/flutter_secure_storage/FlutterSecureStorage-class.html">FlutterSecureStorage</a> instance:</p>
+<p>You can also inject a custom <a href="https://pub.dev/documentation/flutter_secure_storage/11.2.0/flutter_secure_storage/FlutterSecureStorage-class.html">FlutterSecureStorage</a> instance:</p>
 <pre class="language-dart"><code class="language-dart">final customStorage = FlutterSecureStorage(
   iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
 );
@@ -88,7 +88,7 @@ final storage = SecureStorageService(storage: customStorage);
     <h2>Constructors</h2>
     <dl class="constructor-summary-list">
         <dt id="SecureStorageService.new" class="callable">
-          <span class="name"><a href="../apix/SecureStorageService/SecureStorageService.html">SecureStorageService.new</a></span><span class="signature">({<span class="parameter" id="-param-storage"><span class="type-annotation"><a href="https://pub.dev/documentation/flutter_secure_storage/10.3.4/flutter_secure_storage/FlutterSecureStorage-class.html">FlutterSecureStorage</a>?</span> <span class="parameter-name">storage</span>, </span><span class="parameter" id="-param-onBeforeRecoveryDelete"><span class="type-annotation">void</span> <span class="parameter-name">onBeforeRecoveryDelete</span>(<span class="parameter" id="param-event"><span class="type-annotation"><a href="../apix/SecureStorageRecovery-class.html">SecureStorageRecovery</a></span> <span class="parameter-name">event</span></span>)?</span>})</span>
+          <span class="name"><a href="../apix/SecureStorageService/SecureStorageService.html">SecureStorageService</a></span><span class="signature">({<span class="parameter" id="param-storage"><span class="type-annotation"><a href="https://pub.dev/documentation/flutter_secure_storage/11.2.0/flutter_secure_storage/FlutterSecureStorage-class.html">FlutterSecureStorage</a>?</span> <span class="parameter-name">storage</span>, </span><span class="parameter" id="param-onBeforeRecoveryDelete"><span class="type-annotation">void</span> <span class="parameter-name">onBeforeRecoveryDelete</span>(<span class="parameter" id="param-event"><span class="type-annotation"><a href="../apix/SecureStorageRecovery-class.html">SecureStorageRecovery</a></span> <span class="parameter-name">event</span></span>)?</span>})</span>
         </dt>
         <dd>
           Creates a <a href="../apix/SecureStorageService-class.html">SecureStorageService</a> with optional custom storage.
@@ -156,7 +156,7 @@ unreadable data.
     <dl class="callables">
         <dt id="containsKey" class="callable">
   <span class="name"><a href="../apix/SecureStorageService/containsKey.html">containsKey</a></span><span class="signature">(<wbr><span class="parameter" id="containsKey-param-key"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span> <span class="parameter-name">key</span></span>)
-    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span>&gt;</span></span>
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span>&gt;</span></span>
   </span>
   
 
@@ -169,7 +169,7 @@ unreadable data.
 
         <dt id="delete" class="callable">
   <span class="name"><a href="../apix/SecureStorageService/delete.html">delete</a></span><span class="signature">(<wbr><span class="parameter" id="delete-param-key"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span> <span class="parameter-name">key</span></span>)
-    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter">void</span>&gt;</span></span>
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter">void</span>&gt;</span></span>
   </span>
   
 
@@ -182,7 +182,7 @@ unreadable data.
 
         <dt id="deleteAll" class="callable">
   <span class="name"><a href="../apix/SecureStorageService/deleteAll.html">deleteAll</a></span><span class="signature">(<wbr>)
-    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter">void</span>&gt;</span></span>
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter">void</span>&gt;</span></span>
   </span>
   
 
@@ -208,7 +208,7 @@ unreadable data.
 
         <dt id="read" class="callable">
   <span class="name"><a href="../apix/SecureStorageService/read.html">read</a></span><span class="signature">(<wbr><span class="parameter" id="read-param-key"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span> <span class="parameter-name">key</span></span>)
-    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a>?</span>&gt;</span></span>
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a>?</span>&gt;</span></span>
   </span>
   
 
@@ -221,7 +221,7 @@ unreadable data.
 
         <dt id="readAll" class="callable">
   <span class="name"><a href="../apix/SecureStorageService/readAll.html">readAll</a></span><span class="signature">(<wbr>)
-    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/Map-class.html">Map</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>, <span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>&gt;</span></span>&gt;</span></span>
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/Map-class.html">Map</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>, <span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>&gt;</span></span>&gt;</span></span>
   </span>
   
 
@@ -247,7 +247,7 @@ unreadable data.
 
         <dt id="write" class="callable">
   <span class="name"><a href="../apix/SecureStorageService/write.html">write</a></span><span class="signature">(<wbr><span class="parameter" id="write-param-key"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span> <span class="parameter-name">key</span>, </span><span class="parameter" id="write-param-value"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span> <span class="parameter-name">value</span></span>)
-    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter">void</span>&gt;</span></span>
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter">void</span>&gt;</span></span>
   </span>
   
 

@@ -64,7 +64,7 @@
     <h2>Constructors</h2>
     <dl class="constructor-summary-list">
         <dt id="TracingConfig.new" class="callable">
-          <span class="name"><a href="../apix/TracingConfig/TracingConfig.html">TracingConfig.new</a></span><span class="signature">({<span class="parameter" id="-param-enabled"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">enabled</span> = <span class="default-value">true</span>, </span><span class="parameter" id="-param-startSpan"><span class="type-annotation"><a href="../apix/SpanStarter.html">SpanStarter</a></span> <span class="parameter-name">startSpan</span> = <span class="default-value">defaultSpanStarter</span></span>})</span>
+          <span class="name"><a href="../apix/TracingConfig/TracingConfig.html">TracingConfig</a></span><span class="signature">({<span class="parameter" id="param-enabled"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">enabled</span> = <span class="default-value">true</span>, </span><span class="parameter" id="param-startSpan"><span class="type-annotation"><a href="../apix/SpanStarter.html">SpanStarter</a></span> <span class="parameter-name">startSpan</span> = <span class="default-value">defaultSpanStarter</span></span>})</span>
         </dt>
         <dd>
           Creates a <a href="../apix/TracingConfig-class.html">TracingConfig</a>.
@@ -128,7 +128,8 @@
 
 </dt>
 <dd>
-  Opens the span. Defaults to a child of Sentry's current transaction.
+  Opens the span. Defaults to <a href="../apix/TracingConfig/defaultSpanStarter.html">defaultSpanStarter</a>, which follows the
+trace lifecycle Sentry was initialised with.
   <div class="features"><span class="feature">final</span></div>
 
 </dd>
@@ -204,7 +205,7 @@
 
 </dt>
 <dd>
-  Starts a child of the transaction Sentry currently holds.
+  Opens the request's span in whichever trace lifecycle Sentry runs.
   
 
 </dd>

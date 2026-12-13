@@ -56,7 +56,7 @@
       
   <div>
     <ol class="annotation-list">
-        <li>@<a href="https://pub.dev/documentation/meta/1.16.0/meta/visibleForTesting-constant.html">visibleForTesting</a></li>
+        <li>@<a href="https://pub.dev/documentation/meta/1.19.0/meta/visibleForTesting-constant.html">visibleForTesting</a></li>
     </ol>
   </div>
 <span class="returntype"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span>
@@ -75,7 +75,7 @@ worth reporting, per <a href="../../apix/SentrySetupOptions/minTransactionDurati
 <p>Extracted so the rule can be tested without building a real
 <code>SentryTransaction</code>, which needs an <code>@internal</code> <code>SentryTracer</code> — importing
 sentry's internals from a test would couple this suite to a private shape
-across the whole declared <code>&gt;=9.0.0 &lt;10.0.0</code> range, and turn a CI red
+across the whole declared <code>&gt;=10.4.0 &lt;11.0.0</code> range, and turn a CI red
 without a line of apix changing.</p>
 <p>A null <code>end</code> means the transaction has no measurable duration, which is
 not a reason to drop it.</p>

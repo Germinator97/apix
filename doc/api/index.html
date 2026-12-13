@@ -177,7 +177,7 @@ final client = ApiClientFactory.create(
   // so you can have this without storing anything.
   deduplicationConfig: const DeduplicationConfig(),
 
-  // ⏱️ One performance span per request, under the current Sentry transaction
+  // ⏱️ One performance span per request, under the active Sentry span
   tracingConfig: const TracingConfig(),
 );
 </code></pre>
@@ -657,12 +657,20 @@ and is purged, rather than throwing on the request path.</p>
   tracingConfig: const TracingConfig(),
 );
 </code></pre>
-<p>Opens one span per request as a child of the current Sentry transaction, with
-method, host, path and final status. One span covers the whole logical
-request — retries and backoff included — because that is what the caller waited
-for. A response served from cache opens none: it spent no time on the network.</p>
-<p>Requires an active transaction (<code>tracesSampleRate</code> &gt; 0 in <code>SentrySetup</code>);
-without one, nothing is traced.</p>
+<p>Opens one span per request, with method, host, path and final status. One span
+covers the whole logical request — retries and backoff included — because that
+is what the caller waited for. A response served from cache opens none: it spent
+no time on the network.</p>
+<p>The span follows the Sentry trace lifecycle (<code>options.traceLifecycle</code>):</p>
+<ul>
+<li><strong>stream</strong> (the sentry_flutter 10 default) — a child of the active span. With
+no active span, each request sampled by <code>tracesSampleRate</code> becomes a <strong>root
+span</strong>, which counts against your Sentry span quota: size <code>tracesSampleRate</code>
+accordingly.</li>
+<li><strong>static</strong> — a child of the transaction bound to the scope; without one,
+nothing is traced.</li>
+</ul>
+<p>Nothing is traced when <code>tracesSampleRate</code> is 0.</p>
 <h3 id="-no-dio-import-required">📦 No dio import required</h3>
 <p>apix re-exports the dio types its own API hands back, so consumer code — and,
 more to the point, consumer <em>tests</em> — need not depend on <code>package:dio</code>
@@ -784,6 +792,8 @@ beyond them: a <code>Uint8List</code> — a download, an upload — prints
 fields <code>ErrorTrackingConfig</code> sends are rendered the same way.</p>
 <hr>
 <h3 id="-sentry-integration">🐛 Sentry Integration</h3>
+<p>Built on <code>sentry_flutter</code> 10 (<code>&gt;=10.4.0 &lt;11.0.0</code>), which needs Flutter 3.44 or
+newer and Swift Package Manager on iOS/macOS.</p>
 <p><strong>1. Sentry initialization (in <code>main.dart</code>):</strong></p>
 <pre class="language-dart"><code class="language-dart">void main() async {
   await SentrySetup.init(
@@ -808,7 +818,7 @@ await SentrySetup.init(
     dsn: 'https://xxx@xxx.ingest.sentry.io/xxx',
     environment: 'production',
     configureOptions: (sentryOptions) {
-      sentryOptions.enableTombstone = true; // sentry_flutter &gt;= 9.14
+      sentryOptions.enableTombstone = true; // Android native crash reports
     },
   ),
   appRunner: () =&gt; runApp(const MyApp()),
