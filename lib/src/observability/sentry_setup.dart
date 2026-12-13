@@ -51,25 +51,23 @@ class SentrySetupOptions {
   /// Whether to filter network noise errors.
   final bool filterNetworkNoise;
 
-  /// Minimum transaction duration in milliseconds to report.
-  final int minTransactionDurationMs;
-
   /// Custom beforeSend callback.
   final FutureOr<SentryEvent?> Function(SentryEvent event, Hint hint)?
       customBeforeSend;
 
-  /// Custom beforeSendTransaction callback.
-  final FutureOr<SentryTransaction?> Function(
-    SentryTransaction transaction,
-    Hint hint,
-  )? customBeforeSendTransaction;
+  // There is no transaction filter any more. `minTransactionDurationMs` and
+  // `customBeforeSendTransaction` went through `beforeSendTransaction`, which
+  // sentry_flutter 10's default stream lifecycle never calls: no transaction
+  // is ever created. They left with sentry 10, like `profilesSampleRate`,
+  // rather than stay as options that look set and do nothing. An app that
+  // wants transactions and a filter on them opts into the static lifecycle
+  // through [configureOptions], and sets `beforeSendTransaction` there.
 
   /// Escape hatch for tuning [SentryFlutterOptions] not exposed by apix.
   ///
   /// Invoked **last**, after every apix default — so it can override anything,
-  /// including `beforeSend` / `beforeSendTransaction`. For composition that
-  /// preserves apix's network-noise filter, prefer [customBeforeSend] /
-  /// [customBeforeSendTransaction] instead.
+  /// including `beforeSend`. For composition that preserves apix's
+  /// network-noise filter, prefer [customBeforeSend] instead.
   ///
   /// Typical use: enable Sentry options introduced in newer SDK versions
   /// without waiting for an apix release (e.g. `enableTombstone`,
@@ -91,9 +89,7 @@ class SentrySetupOptions {
     this.captureFailedRequests = true,
     this.anrEnabled = false,
     this.filterNetworkNoise = true,
-    this.minTransactionDurationMs = 100,
     this.customBeforeSend,
-    this.customBeforeSendTransaction,
     this.configureOptions,
   });
 
@@ -254,13 +250,6 @@ class SentrySetup {
               options,
             );
 
-        sentryOptions.beforeSendTransaction =
-            (transaction, hint) => _beforeSendTransaction(
-                  transaction,
-                  hint,
-                  options,
-                );
-
         // Escape hatch: invoked last so consumers can override any option.
         // Guarded to avoid crashing app startup on a faulty callback.
         if (options.configureOptions != null) {
@@ -300,23 +289,6 @@ class SentrySetup {
   ) =>
       _beforeSend(event, hint, options);
 
-  /// Whether a transaction running from [start] to [end] is too short to be
-  /// worth reporting, per [SentrySetupOptions.minTransactionDurationMs].
-  ///
-  /// Extracted so the rule can be tested without building a real
-  /// `SentryTransaction`, which needs an `@internal` `SentryTracer` — importing
-  /// sentry's internals from a test would couple this suite to a private shape
-  /// across the whole declared `>=10.4.0 <11.0.0` range, and turn a CI red
-  /// without a line of apix changing.
-  ///
-  /// A null [end] means the transaction has no measurable duration, which is
-  /// not a reason to drop it.
-  @visibleForTesting
-  static bool isTooShort(DateTime start, DateTime? end, int minDurationMs) {
-    if (end == null) return false;
-    return end.difference(start).inMilliseconds < minDurationMs;
-  }
-
   static FutureOr<SentryEvent?> _beforeSend(
     SentryEvent event,
     Hint hint,
@@ -341,35 +313,6 @@ class SentrySetup {
     }
 
     return event;
-  }
-
-  static FutureOr<SentryTransaction?> _beforeSendTransaction(
-    SentryTransaction transaction,
-    Hint hint,
-    SentrySetupOptions options,
-  ) {
-    // Filter short transactions. The rule lives in [isTooShort] so it can be
-    // exercised without constructing a SentryTransaction.
-    if (isTooShort(
-      transaction.startTimestamp,
-      transaction.timestamp,
-      options.minTransactionDurationMs,
-    )) {
-      return null;
-    }
-
-    // Call custom beforeSendTransaction if provided.
-    //
-    // Forwarding the real hint, not a fresh one: this used to build `Hint()`
-    // on the spot, so every attachment and every piece of context Sentry had
-    // gathered for the transaction was dropped before the consumer's callback
-    // ever saw it — and a callback reading an empty hint looks exactly like one
-    // reading a hint that happens to be empty.
-    if (options.customBeforeSendTransaction != null) {
-      return options.customBeforeSendTransaction!(transaction, hint);
-    }
-
-    return transaction;
   }
 
   /// Checks if an event is a network noise error that should be filtered.

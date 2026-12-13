@@ -850,7 +850,16 @@ await SentrySetup.init(
 );
 ```
 
-> The callback runs **after** every apix default, so it can override anything — including `beforeSend`. For composition that preserves apix's network-noise filter, prefer `customBeforeSend` / `customBeforeSendTransaction`.
+> The callback runs **after** every apix default, so it can override anything — including `beforeSend`. For composition that preserves apix's network-noise filter, prefer `customBeforeSend`.
+>
+> apix sets no transaction filter: sentry_flutter 10's default stream lifecycle creates no transactions, so `beforeSendTransaction` would never run. To keep transactions and filter them, opt into the static lifecycle here:
+>
+> ```dart
+> configureOptions: (o) {
+>   o.traceLifecycle = SentryTraceLifecycle.static;
+>   o.beforeSendTransaction = (transaction, hint) => transaction;
+> },
+> ```
 >
 > ⚠️ `SentrySetupOptions.production()` and `.development()` do **not** forward `configureOptions`. To use it, spell the options out with the full constructor as above — the factories are only shorthands for the sample-rate presets.
 

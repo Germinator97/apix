@@ -10,6 +10,14 @@ Flutter stay on apix 5.x.
   Swift Package Manager. Android minSdk stays 24.
 * `SentrySetupOptions.profilesSampleRate` is removed — sentry_flutter 10 removed
   SDK profiling. Delete `profilesSampleRate: …` at your call sites.
+* `SentrySetupOptions.minTransactionDurationMs` and `customBeforeSendTransaction`
+  are removed: in sentry_flutter 10's default stream lifecycle no transaction
+  is created, so they never ran. To keep transactions and your own filter:
+  `configureOptions: (o) { o.traceLifecycle = SentryTraceLifecycle.static;
+  o.beforeSendTransaction = ...; }`.
+* In that default stream lifecycle your own `Sentry.startTransaction` and
+  `startChild` trace nothing — use `Sentry.startSpan`, or the static lifecycle
+  above.
 * `TracingConfig` spans follow sentry_flutter 10's default streaming lifecycle:
   a child of the active span, or — with none — a root span for each request
   sampled by `tracesSampleRate`, which counts against your Sentry span quota.

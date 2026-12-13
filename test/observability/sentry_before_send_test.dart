@@ -4,13 +4,12 @@ import 'package:apix/apix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
-/// Guards the two functions that decide what Sentry never sees.
+/// Guards the function that decides what Sentry never sees.
 ///
-/// `beforeSend` and `beforeSendTransaction` are filters, and a filter is the
-/// one kind of component whose bug is invisible by construction: it produces an
-/// absence, and an absence reads as a quiet day. These two sit inside the
-/// reporting channel itself, so a mistake here also removes the instrument that
-/// would have denounced it.
+/// `beforeSend` is a filter, and a filter is the one kind of component whose
+/// bug is invisible by construction: it produces an absence, and an absence
+/// reads as a quiet day. It sits inside the reporting channel itself, so a
+/// mistake here also removes the instrument that would have denounced it.
 ///
 /// `isNetworkNoiseError` had exactly that history — it discarded every server
 /// error ApiX reported, for months, silently. These tests exercise what
@@ -19,18 +18,13 @@ void main() {
   SentrySetupOptions optionsWith({
     bool filterNetworkNoise = true,
     String environment = 'production',
-    int minTransactionDurationMs = 100,
     FutureOr<SentryEvent?> Function(SentryEvent, Hint)? customBeforeSend,
-    FutureOr<SentryTransaction?> Function(SentryTransaction, Hint)?
-        customBeforeSendTransaction,
   }) =>
       SentrySetupOptions(
         dsn: 'https://public@example.test/1',
         environment: environment,
         filterNetworkNoise: filterNetworkNoise,
-        minTransactionDurationMs: minTransactionDurationMs,
         customBeforeSend: customBeforeSend,
-        customBeforeSendTransaction: customBeforeSendTransaction,
       );
 
   SentryEvent eventFor(Object error) => SentryEvent(
@@ -148,54 +142,6 @@ void main() {
       );
 
       expect(seen?.get('attachment-marker'), 'present');
-    });
-  });
-
-  group('beforeSendTransaction — the duration rule', () {
-    // The rule is tested through `isTooShort` rather than through a real
-    // SentryTransaction: building one needs an `@internal` SentryTracer, and
-    // importing sentry's internals here would couple this suite to a private
-    // shape across the whole declared >=10.4.0 <11.0.0 range.
-    final start = DateTime.utc(2026);
-
-    test('a short transaction is dropped', () {
-      expect(
-        SentrySetup.isTooShort(
-            start, start.add(const Duration(milliseconds: 10)), 100),
-        isTrue,
-      );
-    });
-
-    test('a long one is kept', () {
-      expect(
-        SentrySetup.isTooShort(
-            start, start.add(const Duration(milliseconds: 500)), 100),
-        isFalse,
-      );
-    });
-
-    test('the boundary is not dropped', () {
-      expect(
-        SentrySetup.isTooShort(
-            start, start.add(const Duration(milliseconds: 100)), 100),
-        isFalse,
-        reason: 'the threshold is a minimum, not an exclusion',
-      );
-    });
-
-    test('the threshold is the configured one, not a constant', () {
-      expect(
-        SentrySetup.isTooShort(
-            start, start.add(const Duration(milliseconds: 10)), 5),
-        isFalse,
-        reason: 'asserting only the default would leave the option itself '
-            'unguarded — the exact shape of an inert setting',
-      );
-    });
-
-    test('a transaction with no end timestamp is kept', () {
-      expect(SentrySetup.isTooShort(start, null, 100), isFalse,
-          reason: 'no measurable duration is not a reason to drop it');
     });
   });
 
