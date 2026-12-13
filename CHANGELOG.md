@@ -16,6 +16,12 @@ Flutter stay on apix 5.x.
   Lower `tracesSampleRate` if that costs too much. The static lifecycle keeps
   the 5.x behaviour (child of the bound transaction, else nothing).
 
+### Docs
+
+* The demo app builds with AGP 9.3.1, Gradle 9.5.0 and Kotlin 2.4.20, as
+  `flutter create` does on Flutter 3.50. apix imposes none of these on your
+  app.
+
 ## 5.3.0
 
 ### Changed
