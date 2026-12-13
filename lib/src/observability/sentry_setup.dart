@@ -42,7 +42,8 @@ class SentrySetupOptions {
   /// your users can read it.
   final bool sendDefaultPii;
 
-  /// Whether to capture failed HTTP requests.
+  /// Whether to capture failed HTTP requests — in Dart and, as with
+  /// sentry_flutter 9, in the native iOS/Android SDKs.
   final bool captureFailedRequests;
 
   /// Whether to enable ANR (Application Not Responding) detection.
@@ -213,56 +214,77 @@ class SentrySetup {
     Future<void> Function() appRunner,
   ) async {
     await SentryFlutter.init(
-      (sentryOptions) {
-        sentryOptions.dsn = options.dsn;
-        sentryOptions.environment = options.environment;
-
-        sentryOptions.sendDefaultPii = options.sendDefaultPii;
-        sentryOptions.sampleRate = options.sampleRate;
-
-        // Disable tracing in debug mode
-        sentryOptions.tracesSampleRate =
-            kDebugMode ? 0.0 : options.tracesSampleRate;
-
-        // Replay is wired, not merely accepted: these options sat commented
-        // out once, so `SentrySetupOptions.production()` configured things
-        // that did nothing — the worst kind of option, one that looks set.
-        // The profiling rate went the same way in reverse: sentry_flutter 10
-        // removed SDK profiling, and the option left apix with it rather
-        // than linger as one more that looks set and does nothing.
-        sentryOptions.replay.onErrorSampleRate =
-            kDebugMode ? 0.0 : options.replayOnErrorSampleRate;
-        sentryOptions.replay.sessionSampleRate =
-            kDebugMode ? 0.0 : options.replaySessionSampleRate;
-
-        sentryOptions.debug = kDebugMode;
-        sentryOptions.captureFailedRequests = options.captureFailedRequests;
-        sentryOptions.anrEnabled = options.anrEnabled;
-
-        // Session and performance tracking
-        sentryOptions.enableAutoSessionTracking = true;
-        sentryOptions.enableAutoPerformanceTracing = true;
-
-        // Event filtering
-        sentryOptions.beforeSend = (event, hint) => _beforeSend(
-              event,
-              hint,
-              options,
-            );
-
-        // Escape hatch: invoked last so consumers can override any option.
-        // Guarded to avoid crashing app startup on a faulty callback.
-        if (options.configureOptions != null) {
-          try {
-            options.configureOptions!(sentryOptions);
-          } catch (e, st) {
-            debugPrint('⚠️ [Sentry] configureOptions threw: $e\n$st');
-            if (kDebugMode) rethrow;
-          }
-        }
-      },
+      (sentryOptions) => _configure(sentryOptions, options),
       appRunner: appRunner,
     );
+  }
+
+  /// Applies [options] to [sentryOptions], exactly as [init] does. Test-only.
+  ///
+  /// `SentryFlutter.init` needs a live platform channel, so without this the
+  /// mapping from apix's options to Sentry's could only be read, never run —
+  /// and a field copied to the wrong option, or to none, compiles.
+  @visibleForTesting
+  static void configureForTesting(
+    SentryFlutterOptions sentryOptions,
+    SentrySetupOptions options,
+  ) =>
+      _configure(sentryOptions, options);
+
+  static void _configure(
+    SentryFlutterOptions sentryOptions,
+    SentrySetupOptions options,
+  ) {
+    sentryOptions.dsn = options.dsn;
+    sentryOptions.environment = options.environment;
+
+    sentryOptions.sendDefaultPii = options.sendDefaultPii;
+    sentryOptions.sampleRate = options.sampleRate;
+
+    // Disable tracing in debug mode
+    sentryOptions.tracesSampleRate =
+        kDebugMode ? 0.0 : options.tracesSampleRate;
+
+    // Replay is wired, not merely accepted: these options sat commented
+    // out once, so `SentrySetupOptions.production()` configured things
+    // that did nothing — the worst kind of option, one that looks set.
+    // The profiling rate went the same way in reverse: sentry_flutter 10
+    // removed SDK profiling, and the option left apix with it rather
+    // than linger as one more that looks set and does nothing.
+    sentryOptions.replay.onErrorSampleRate =
+        kDebugMode ? 0.0 : options.replayOnErrorSampleRate;
+    sentryOptions.replay.sessionSampleRate =
+        kDebugMode ? 0.0 : options.replaySessionSampleRate;
+
+    sentryOptions.debug = kDebugMode;
+    sentryOptions.captureFailedRequests = options.captureFailedRequests;
+    // sentry_flutter 9 forwarded captureFailedRequests to the native SDKs;
+    // 10 reads this separate flag, off by default. One apix option keeps
+    // driving both, as it did.
+    sentryOptions.captureNativeFailedRequests = options.captureFailedRequests;
+    sentryOptions.anrEnabled = options.anrEnabled;
+
+    // Session and performance tracking
+    sentryOptions.enableAutoSessionTracking = true;
+    sentryOptions.enableAutoPerformanceTracing = true;
+
+    // Event filtering
+    sentryOptions.beforeSend = (event, hint) => _beforeSend(
+          event,
+          hint,
+          options,
+        );
+
+    // Escape hatch: invoked last so consumers can override any option.
+    // Guarded to avoid crashing app startup on a faulty callback.
+    if (options.configureOptions != null) {
+      try {
+        options.configureOptions!(sentryOptions);
+      } catch (e, st) {
+        debugPrint('⚠️ [Sentry] configureOptions threw: $e\n$st');
+        if (kDebugMode) rethrow;
+      }
+    }
   }
 
   /// Resets the one-shot guard. Test-only.

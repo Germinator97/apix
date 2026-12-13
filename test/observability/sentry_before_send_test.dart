@@ -145,6 +145,43 @@ void main() {
     });
   });
 
+  group('what apix hands Sentry', () {
+    SentryFlutterOptions configured(SentrySetupOptions options) {
+      final sentryOptions = SentryFlutterOptions();
+      SentrySetup.configureForTesting(sentryOptions, options);
+      return sentryOptions;
+    }
+
+    test('captureFailedRequests also reaches the native SDKs', () {
+      // sentry_flutter 9 forwarded captureFailedRequests to the native
+      // layer; 10 reads a separate captureNativeFailedRequests, off by
+      // default. Not setting it silently stopped native failed-request
+      // capture for every app on the apix default.
+      expect(
+        configured(optionsWith()).captureNativeFailedRequests,
+        isTrue,
+      );
+    });
+
+    test('and turning it off turns both off', () {
+      final sentryOptions = configured(const SentrySetupOptions(
+        dsn: 'https://public@example.test/1',
+        environment: 'production',
+        captureFailedRequests: false,
+      ));
+
+      expect(sentryOptions.captureFailedRequests, isFalse);
+      expect(sentryOptions.captureNativeFailedRequests, isFalse,
+          reason: 'the option is copied, not forced on');
+    });
+
+    test('no transaction filter is installed', () {
+      // It would never run in the default stream lifecycle, and in the
+      // static one it is the consumer's to set (see configureOptions).
+      expect(configured(optionsWith()).beforeSendTransaction, isNull);
+    });
+  });
+
   group('SentrySetupOptions — the factories set what they claim', () {
     test('production wires tracing and replay', () {
       final options =

@@ -27,6 +27,11 @@ Flutter stay on apix 5.x.
   error. The static lifecycle keeps the 5.x behaviour (child of the bound
   transaction, else nothing).
 
+### Fixed
+
+* `captureFailedRequests` still drives native failed-request capture, now
+  `captureNativeFailedRequests` in sentry_flutter 10 (off by default there).
+
 ### Docs
 
 * The demo app builds with AGP 9.3.1, Gradle 9.5.0 and Kotlin 2.4.20, as
