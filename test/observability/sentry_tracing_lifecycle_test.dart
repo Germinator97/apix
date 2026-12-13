@@ -200,6 +200,26 @@ void main() {
       expect(spans.single.name, 'GET /users/42');
     });
 
+    test('under SentrySetup, a request is still traced', () async {
+      // The case of every app on the apix default: SentrySetup records the
+      // stream lifecycle, and the static-mode shortcut must not fire.
+      SentrySetup.configureForTesting(
+        SentryFlutterOptions(),
+        const SentrySetupOptions(
+          dsn: 'https://public@example.test/1',
+          environment: 'production',
+        ),
+      );
+      addTearDown(() => TraceLifecycleRecord.configured = null);
+      expect(TraceLifecycleRecord.configured, SentryTraceLifecycle.stream);
+      await initSentry(SentryTraceLifecycle.stream);
+
+      await client().get<dynamic>('/users/42');
+      await pumpEventQueue();
+
+      expect(httpSpans(), hasLength(1));
+    });
+
     test('a failed status marks the span as an error', () async {
       await initSentry(SentryTraceLifecycle.stream);
 
