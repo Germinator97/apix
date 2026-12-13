@@ -664,9 +664,13 @@ no time on the network.</p>
 <p>The span follows the Sentry trace lifecycle (<code>options.traceLifecycle</code>):</p>
 <ul>
 <li><strong>stream</strong> (the sentry_flutter 10 default) — a child of the active span. With
-no active span, each request sampled by <code>tracesSampleRate</code> becomes a <strong>root
-span</strong>, which counts against your Sentry span quota: size <code>tracesSampleRate</code>
-accordingly.</li>
+no active span, each request becomes a <strong>root span</strong>, which counts against
+your Sentry span quota.</li>
+<li><strong>Sampling is decided per trace, not per request.</strong> Sentry starts a new trace
+on navigation (with <code>SentryNavigatorObserver</code>) and when the app returns to
+the foreground; every request in between is traced, or none is.
+<code>tracesSampleRate</code> sets the share of traces followed, not the share of
+requests in a trace.</li>
 <li><strong>static</strong> — a child of the transaction bound to the scope; without one,
 nothing is traced.</li>
 </ul>
@@ -825,7 +829,13 @@ await SentrySetup.init(
 );
 </code></pre>
 <blockquote>
-<p>The callback runs <strong>after</strong> every apix default, so it can override anything — including <code>beforeSend</code>. For composition that preserves apix's network-noise filter, prefer <code>customBeforeSend</code> / <code>customBeforeSendTransaction</code>.</p>
+<p>The callback runs <strong>after</strong> every apix default, so it can override anything — including <code>beforeSend</code>. For composition that preserves apix's network-noise filter, prefer <code>customBeforeSend</code>.</p>
+<p>apix sets no transaction filter: sentry_flutter 10's default stream lifecycle creates no transactions, so <code>beforeSendTransaction</code> would never run. To keep transactions and filter them, opt into the static lifecycle here:</p>
+<pre class="language-dart"><code class="language-dart">configureOptions: (o) {
+  o.traceLifecycle = SentryTraceLifecycle.static;
+  o.beforeSendTransaction = (transaction, hint) =&gt; transaction;
+},
+</code></pre>
 <p>⚠️ <code>SentrySetupOptions.production()</code> and <code>.development()</code> do <strong>not</strong> forward <code>configureOptions</code>. To use it, spell the options out with the full constructor as above — the factories are only shorthands for the sample-rate presets.</p>
 </blockquote>
 <p><strong>2. API client configuration:</strong></p>

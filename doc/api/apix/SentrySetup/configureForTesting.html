@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, user-scalable=no">
-  <meta name="description" content="API docs for the minTransactionDurationMs property from the SentrySetupOptions class, for the Dart programming language.">
-  <title>minTransactionDurationMs property - SentrySetupOptions class - apix library - Dart API</title>
+  <meta name="description" content="API docs for the configureForTesting method from the SentrySetup class, for the Dart programming language.">
+  <title>configureForTesting method - SentrySetup class - apix library - Dart API</title>
 
 
   
@@ -26,10 +26,10 @@
   <ol class="breadcrumbs gt-separated dark hidden-xs">
     <li><a href="../../index.html">apix</a></li>
     <li><a href="../../apix/">apix.dart</a></li>
-    <li><a href="../../apix/SentrySetupOptions-class.html">SentrySetupOptions</a></li>
-    <li class="self-crumb">minTransactionDurationMs property</li>
+    <li><a href="../../apix/SentrySetup-class.html">SentrySetup</a></li>
+    <li class="self-crumb">configureForTesting static method</li>
   </ol>
-  <div class="self-name">minTransactionDurationMs</div>
+  <div class="self-name">configureForTesting</div>
   <form class="search navbar-right" role="search">
     <input type="text" id="search-box" autocomplete="off" disabled class="form-control typeahead" placeholder="Loading search...">
   </form>
@@ -46,36 +46,51 @@
 <div
     id="dartdoc-main-content"
     class="main-content"
-    data-above-sidebar="apix&#47;SentrySetupOptions-class-sidebar.html"
+    data-above-sidebar="apix&#47;SentrySetup-class-sidebar.html"
     data-below-sidebar="">
     <div>
-<h1><span class="kind-property">minTransactionDurationMs</span> property 
+<h1><span class="kind-method">configureForTesting</span> static method 
 </h1></div>
 
-    
-      <section class="multi-line-signature">
-        
-        <a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>
-        <span class="name ">minTransactionDurationMs</span>
-        <div class="features"><span class="feature">final</span></div>
-
-      </section>
+    <section class="multi-line-signature">
       
+  <div>
+    <ol class="annotation-list">
+        <li>@<a href="https://pub.dev/documentation/meta/1.19.0/meta/visibleForTesting-constant.html">visibleForTesting</a></li>
+    </ol>
+  </div>
+<span class="returntype">void</span>
+<span class="name ">configureForTesting</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="configureForTesting-param-sentryOptions"><span class="type-annotation"><a href="https://pub.dev/documentation/sentry_flutter/10.8.0/sentry_flutter/SentryFlutterOptions-class.html">SentryFlutterOptions</a></span> <span class="parameter-name">sentryOptions</span>, </span></li>
+<li><span class="parameter" id="configureForTesting-param-options"><span class="type-annotation"><a href="../../apix/SentrySetupOptions-class.html">SentrySetupOptions</a></span> <span class="parameter-name">options</span></span></li>
+</ol>)
+
+      
+
+    </section>
+    
 <section class="desc markdown">
-  <p>Minimum transaction duration in milliseconds to report.</p>
+  <p>Applies <code>options</code> to <code>sentryOptions</code>, exactly as <a href="../../apix/SentrySetup/init.html">init</a> does. Test-only.</p>
+<p><code>SentryFlutter.init</code> needs a live platform channel, so without this the
+mapping from apix's options to Sentry's could only be read, never run —
+and a field copied to the wrong option, or to none, compiles.</p>
 </section>
 
-      
+
+    
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
-  <pre class="language-dart"><code class="language-dart">final int minTransactionDurationMs;</code></pre>
+  <pre class="language-dart"><code class="language-dart">@visibleForTesting
+static void configureForTesting(
+  SentryFlutterOptions sentryOptions,
+  SentrySetupOptions options,
+) =&gt;
+    _configure(sentryOptions, options);</code></pre>
 </section>
 
 
-    
-</div> <!-- /.main-content -->
-<div id="dartdoc-sidebar-left" class="sidebar sidebar-offcanvas-left">
-  <!-- The search input and breadcrumbs below are only responsively visible at low resolutions. -->
+  </div> <!-- /.main-content -->
+  <div id="dartdoc-sidebar-left" class="sidebar sidebar-offcanvas-left">
+    <!-- The search input and breadcrumbs below are only responsively visible at low resolutions. -->
 <header id="header-search-sidebar" class="hidden-l">
   <form class="search-sidebar" role="search">
     <input type="text" id="search-sidebar" autocomplete="off" disabled class="form-control typeahead" placeholder="Loading search...">
@@ -84,14 +99,14 @@
 <ol class="breadcrumbs gt-separated dark hidden-l" id="sidebar-nav">
     <li><a href="../../index.html">apix</a></li>
     <li><a href="../../apix/">apix</a></li>
-    <li><a href="../../apix/SentrySetupOptions-class.html">SentrySetupOptions</a></li>
-    <li class="self-crumb">minTransactionDurationMs property</li>
+    <li><a href="../../apix/SentrySetup-class.html">SentrySetup</a></li>
+    <li class="self-crumb">configureForTesting static method</li>
 </ol>
 
-  <h5>SentrySetupOptions class</h5>
-  <div id="dartdoc-sidebar-left-content"></div>
-</div><!--/.sidebar-offcanvas-->
-<div id="dartdoc-sidebar-right" class="sidebar sidebar-offcanvas-right">
+    <h5>SentrySetup class</h5>
+    <div id="dartdoc-sidebar-left-content"></div>
+  </div><!--/.sidebar-offcanvas-->
+  <div id="dartdoc-sidebar-right" class="sidebar sidebar-offcanvas-right">
 </div><!--/.sidebar-offcanvas-->
 </main>
 <footer>
