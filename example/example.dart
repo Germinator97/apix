@@ -7,6 +7,13 @@ library;
 import 'dart:io';
 
 import 'package:apix/apix.dart';
+// Deprecated from Flutter 3.50 in favour of package:material_ui, which needs
+// Flutter 3.47 or newer. This package supports older SDKs than that — the
+// Test jobs pin Flutter 3.24.0 and the device-probe floor 3.32.0 — so the
+// replacement cannot resolve on them. Ignoring the notice is the one spelling
+// every supported SDK accepts; move to material_ui once the supported floor
+// reaches 3.47.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 /// Sentry wiring, shown separately because it belongs in your real entry
