@@ -155,7 +155,7 @@ void main() {
     // The rule is tested through `isTooShort` rather than through a real
     // SentryTransaction: building one needs an `@internal` SentryTracer, and
     // importing sentry's internals here would couple this suite to a private
-    // shape across the whole declared >=9.0.0 <10.0.0 range.
+    // shape across the whole declared >=10.4.0 <11.0.0 range.
     final start = DateTime.utc(2026);
 
     test('a short transaction is dropped', () {
@@ -200,12 +200,11 @@ void main() {
   });
 
   group('SentrySetupOptions — the factories set what they claim', () {
-    test('production wires profiling and replay', () {
+    test('production wires tracing and replay', () {
       final options =
           SentrySetupOptions.production(dsn: 'https://public@example.test/1');
 
       expect(options.tracesSampleRate, 0.5);
-      expect(options.profilesSampleRate, 0.1);
       expect(options.replayOnErrorSampleRate, 1.0);
       expect(options.replaySessionSampleRate, 0.1);
       expect(options.environment, 'production');
@@ -216,7 +215,6 @@ void main() {
           SentrySetupOptions.development(dsn: 'https://public@example.test/1');
 
       expect(options.tracesSampleRate, 0.0);
-      expect(options.profilesSampleRate, 0.0);
       expect(options.replayOnErrorSampleRate, 0.0);
       expect(options.replaySessionSampleRate, 0.0);
     });

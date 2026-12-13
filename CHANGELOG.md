@@ -1,3 +1,21 @@
+## Unreleased
+
+Needs Flutter 3.44 or newer, sentry_flutter 10's floor. Apps on an older
+Flutter stay on apix 5.x.
+
+### Breaking
+
+* `sentry_flutter` is now `>=10.4.0 <11.0.0`, and the SDK floor Flutter 3.44
+  (Dart 3.12). sentry_flutter 10 drops CocoaPods: iOS/macOS apps build with
+  Swift Package Manager. Android minSdk stays 24.
+* `SentrySetupOptions.profilesSampleRate` is removed — sentry_flutter 10 removed
+  SDK profiling. Delete `profilesSampleRate: …` at your call sites.
+* `TracingConfig` spans follow sentry_flutter 10's default streaming lifecycle:
+  a child of the active span, or — with none — a root span for each request
+  sampled by `tracesSampleRate`, which counts against your Sentry span quota.
+  Lower `tracesSampleRate` if that costs too much. The static lifecycle keeps
+  the 5.x behaviour (child of the bound transaction, else nothing).
+
 ## 5.3.0
 
 ### Changed

@@ -23,9 +23,6 @@ class SentrySetupOptions {
   /// Sample rate for performance traces (0.0 to 1.0).
   final double tracesSampleRate;
 
-  /// Sample rate for profiling (0.0 to 1.0).
-  final double profilesSampleRate;
-
   /// Sample rate for error replays (0.0 to 1.0).
   final double replayOnErrorSampleRate;
 
@@ -88,7 +85,6 @@ class SentrySetupOptions {
     this.enabled = true,
     this.sampleRate = 1.0,
     this.tracesSampleRate = 0.5,
-    this.profilesSampleRate = 0.1,
     this.replayOnErrorSampleRate = 1.0,
     this.replaySessionSampleRate = 0.1,
     this.sendDefaultPii = false,
@@ -110,7 +106,6 @@ class SentrySetupOptions {
         dsn: dsn,
         environment: environment,
         tracesSampleRate: 0.5,
-        profilesSampleRate: 0.1,
         replayOnErrorSampleRate: 1.0,
         replaySessionSampleRate: 0.1,
       );
@@ -124,7 +119,6 @@ class SentrySetupOptions {
         dsn: dsn,
         environment: environment,
         tracesSampleRate: 0.0,
-        profilesSampleRate: 0.0,
         replayOnErrorSampleRate: 0.0,
         replaySessionSampleRate: 0.0,
       );
@@ -234,26 +228,12 @@ class SentrySetup {
         sentryOptions.tracesSampleRate =
             kDebugMode ? 0.0 : options.tracesSampleRate;
 
-        // Profiling and replay are now actually wired.
-        //
-        // These three were accepted by `SentrySetupOptions`, documented, and
-        // set by both of its factories — while the lines that applied them sat
-        // commented out behind "available in newer versions". That note was
-        // stale: the pubspec requires sentry_flutter >=9.0.0, which exposes
-        // `profilesSampleRate` and `replay.*`. So
-        // `SentrySetupOptions.production()` configured three things that did
-        // nothing, and nothing anywhere said so — the worst kind of option,
-        // one that looks set.
-        // `@meta.experimental` on sentry_flutter's side, and deliberately used
-        // anyway: the alternative is an option apix documents and never
-        // applies, which is the defect this block exists to close. Newer Dart
-        // SDKs warn on it (`experimental_member_use`), so the choice is stated
-        // here rather than left to whoever next sees the CI go red. Revisit if
-        // sentry_flutter changes the signature — that is what the annotation
-        // reserves the right to do.
-        // ignore: experimental_member_use
-        sentryOptions.profilesSampleRate =
-            kDebugMode ? 0.0 : options.profilesSampleRate;
+        // Replay is wired, not merely accepted: these options sat commented
+        // out once, so `SentrySetupOptions.production()` configured things
+        // that did nothing — the worst kind of option, one that looks set.
+        // The profiling rate went the same way in reverse: sentry_flutter 10
+        // removed SDK profiling, and the option left apix with it rather
+        // than linger as one more that looks set and does nothing.
         sentryOptions.replay.onErrorSampleRate =
             kDebugMode ? 0.0 : options.replayOnErrorSampleRate;
         sentryOptions.replay.sessionSampleRate =
@@ -326,7 +306,7 @@ class SentrySetup {
   /// Extracted so the rule can be tested without building a real
   /// `SentryTransaction`, which needs an `@internal` `SentryTracer` — importing
   /// sentry's internals from a test would couple this suite to a private shape
-  /// across the whole declared `>=9.0.0 <10.0.0` range, and turn a CI red
+  /// across the whole declared `>=10.4.0 <11.0.0` range, and turn a CI red
   /// without a line of apix changing.
   ///
   /// A null [end] means the transaction has no measurable duration, which is

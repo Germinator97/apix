@@ -135,7 +135,7 @@ final client = ApiClientFactory.create(
   // so you can have this without storing anything.
   deduplicationConfig: const DeduplicationConfig(),
 
-  // ⏱️ One performance span per request, under the current Sentry transaction
+  // ⏱️ One performance span per request, under the active Sentry span
   tracingConfig: const TracingConfig(),
 );
 ```
@@ -675,13 +675,21 @@ final client = ApiClientFactory.create(
 );
 ```
 
-Opens one span per request as a child of the current Sentry transaction, with
-method, host, path and final status. One span covers the whole logical
-request — retries and backoff included — because that is what the caller waited
-for. A response served from cache opens none: it spent no time on the network.
+Opens one span per request, with method, host, path and final status. One span
+covers the whole logical request — retries and backoff included — because that
+is what the caller waited for. A response served from cache opens none: it spent
+no time on the network.
 
-Requires an active transaction (`tracesSampleRate` > 0 in `SentrySetup`);
-without one, nothing is traced.
+The span follows the Sentry trace lifecycle (`options.traceLifecycle`):
+
+- **stream** (the sentry_flutter 10 default) — a child of the active span. With
+  no active span, each request sampled by `tracesSampleRate` becomes a **root
+  span**, which counts against your Sentry span quota: size `tracesSampleRate`
+  accordingly.
+- **static** — a child of the transaction bound to the scope; without one,
+  nothing is traced.
+
+Nothing is traced when `tracesSampleRate` is 0.
 
 ### 📦 No dio import required
 
@@ -803,6 +811,9 @@ fields `ErrorTrackingConfig` sends are rendered the same way.
 
 ### 🐛 Sentry Integration
 
+Built on `sentry_flutter` 10 (`>=10.4.0 <11.0.0`), which needs Flutter 3.44 or
+newer and Swift Package Manager on iOS/macOS.
+
 **1. Sentry initialization (in `main.dart`):**
 
 ```dart
@@ -832,7 +843,7 @@ await SentrySetup.init(
     dsn: 'https://xxx@xxx.ingest.sentry.io/xxx',
     environment: 'production',
     configureOptions: (sentryOptions) {
-      sentryOptions.enableTombstone = true; // sentry_flutter >= 9.14
+      sentryOptions.enableTombstone = true; // Android native crash reports
     },
   ),
   appRunner: () => runApp(const MyApp()),

@@ -86,10 +86,11 @@ jobs:
         with:
           ref: ${{ env.SOURCE_REF }}
 
+      # The oldest Flutter the package supports: sentry_flutter 10 needs 3.44.
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
+          flutter-version: '3.44.0'
           channel: 'stable'
           cache: true
 
@@ -110,7 +111,7 @@ jobs:
           files: coverage/lcov.info
           fail_ci_if_error: false
 
-  # The second declared range, and the one the dio matrix above cannot see.
+  # The plugin ranges, which the dio matrix above cannot see.
   #
   # `flutter_secure_storage: ">=10.0.0 <12.0.0"` is not a passive dependency:
   # SecureStorageService decides whether to delete a user's credentials from the
@@ -121,6 +122,11 @@ jobs:
   # release about that behaviour shipped without a guard on both bounds is the
   # drift this file exists to catch. The floor is this job; the ceiling is
   # `plugin-latest` below.
+  #
+  # `sentry_flutter: ">=10.4.0 <11.0.0"` is pinned to its floor here too: the
+  # network spans follow sentry 10's trace lifecycle, and 10.0.0 moved the API
+  # they open them with. The ceiling is whatever a fresh resolution gives the
+  # other jobs.
   #
   # A job rather than a second matrix axis: adding a key renames every existing
   # cell, and the required checks are named after them.
@@ -141,8 +147,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Pin flutter_secure_storage to floor
-        run: flutter pub downgrade flutter_secure_storage
+      - name: Pin the plugins to their floors
+        run: flutter pub downgrade flutter_secure_storage sentry_flutter
 
       # Prove the pin took before concluding anything from a green run: a
       # downgrade that silently resolved to the same version would make this
@@ -160,23 +166,27 @@ jobs:
           spec = open('pubspec.yaml').read()
           lock = open('pubspec.lock').read()
 
-          floor = re.search(
-              r'flutter_secure_storage:\s*["\']>=([0-9][0-9.]*)', spec)
-          if not floor:
-              sys.exit('no ">=x.y.z" floor for flutter_secure_storage in '
-                       'pubspec.yaml — this parsing is stale, not the pubspec')
+          for package in ('flutter_secure_storage', 'sentry_flutter'):
+              floor = re.search(
+                  rf'^  {package}:\s*["\']>=([0-9][0-9.]*)', spec, re.M)
+              if not floor:
+                  sys.exit(f'no ">=x.y.z" floor for {package} in '
+                           'pubspec.yaml — this parsing is stale, not the '
+                           'pubspec')
 
-          got = re.search(
-              r'^  flutter_secure_storage:\n(?:.*\n)*?    version: "([^"]+)"',
-              lock, re.M)
-          if not got:
-              sys.exit('flutter_secure_storage absent from pubspec.lock — '
-                       'the downgrade did not run')
+              got = re.search(
+                  rf'^  {package}:\n(?:.*\n)*?    version: "([^"]+)"',
+                  lock, re.M)
+              if not got:
+                  sys.exit(f'{package} absent from pubspec.lock — '
+                           'the downgrade did not run')
 
-          print(f'declared floor {floor.group(1)} · resolved {got.group(1)}')
-          if got.group(1) != floor.group(1):
-              sys.exit('the downgrade did not reach the declared floor, so '
-                       'this job is a second copy of `latest`')
+              print(f'{package}: declared floor {floor.group(1)} · '
+                    f'resolved {got.group(1)}')
+              if got.group(1) != floor.group(1):
+                  sys.exit(f'the {package} downgrade did not reach the '
+                           'declared floor, so this job is a second copy '
+                           'of `latest`')
           EOF
 
       - name: Analyze
@@ -185,12 +195,11 @@ jobs:
       - name: Run tests
         run: flutter test
 
-  # The ceiling of the same range. The Test jobs pin Flutter 3.24.0, where pub
-  # resolves flutter_secure_storage 10.x: 11 needs Flutter 3.38, its windows
-  # implementation depending on win32 6. So only a job on today's stable
-  # reaches the major the range was widened for — and only on a fresh
+  # The ceiling of the same range. 11 needs Flutter 3.38, its windows
+  # implementation depending on win32 6, and is reached only on a fresh
   # resolution: a lock kept from an older SDK stays on 10.x without a word,
-  # which is exactly what a local run did before this job existed.
+  # which is exactly what a local run did before this job existed. So this job
+  # proves the resolution, rather than trusting any job to have reached it.
   plugin-latest:
     name: Plugin latest (flutter_secure_storage)
     runs-on: ubuntu-latest
@@ -316,9 +325,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The floor, on the SDK the demo pins.
+          # The floor, on the oldest SDK the demo resolves: sentry_flutter 10
+          # needs Flutter 3.44.
           - plugin: floor
-            flutter-version: '3.32.0'
+            flutter-version: '3.44.0'
           # The ceiling needs today's stable: 11.x resolves from Flutter 3.38.
           - plugin: latest
             flutter-version: ''
