@@ -683,9 +683,13 @@ no time on the network.
 The span follows the Sentry trace lifecycle (`options.traceLifecycle`):
 
 - **stream** (the sentry_flutter 10 default) — a child of the active span. With
-  no active span, each request sampled by `tracesSampleRate` becomes a **root
-  span**, which counts against your Sentry span quota: size `tracesSampleRate`
-  accordingly.
+  no active span, each request becomes a **root span**, which counts against
+  your Sentry span quota.
+- **Sampling is decided per trace, not per request.** Sentry starts a new trace
+  on navigation (with `SentryNavigatorObserver`) and when the app returns to
+  the foreground; every request in between is traced, or none is.
+  `tracesSampleRate` sets the share of traces followed, not the share of
+  requests in a trace.
 - **static** — a child of the transaction bound to the scope; without one,
   nothing is traced.
 

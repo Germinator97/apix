@@ -19,12 +19,13 @@ Flutter stay on apix 5.x.
   `startChild` trace nothing — use `Sentry.startSpan`, or the static lifecycle
   above.
 * `TracingConfig` spans follow sentry_flutter 10's default streaming lifecycle:
-  a child of the active span, or — with none — a root span for each request
-  sampled by `tracesSampleRate`, which counts against your Sentry span quota.
-  Lower `tracesSampleRate` if that costs too much. A request that got no
-  response (timeout, lost connection, cancel) ends as an error. The static
-  lifecycle keeps the 5.x behaviour (child of the bound transaction, else
-  nothing).
+  a child of the active span, or — with none — a root span of its own, which
+  counts against your Sentry span quota. Sampling is decided per trace, which
+  Sentry renews on navigation and on return to the foreground, not per
+  request: lowering `tracesSampleRate` follows fewer traces, each in full. A
+  request that got no response (timeout, lost connection, cancel) ends as an
+  error. The static lifecycle keeps the 5.x behaviour (child of the bound
+  transaction, else nothing).
 
 ### Docs
 
