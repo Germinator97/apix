@@ -27,13 +27,52 @@ void main() {
   late List<SentryTransaction> transactions;
   late List<SentryEvent> events;
 
+  // Streamed spans that ended, and those that reached beforeSendSpan. The
+  // two differ for a while: see [captured].
+  var ended = 0;
+  var delivered = 0;
+
+  void countStreamedSpans(SentryOptions options) {
+    // `@internal`, but the only signal Sentry raises synchronously when a
+    // span ends, before the asynchronous capture that leads to
+    // beforeSendSpan.
+    // ignore: invalid_use_of_internal_member
+    options.lifecycleRegistry.registerCallback<OnSpanEndV2>((event) {
+      if (event.span is RecordingSentrySpanV2) ended++;
+    });
+    options.beforeSendSpan = (span, hint) {
+      delivered++;
+      streamed.add(span);
+    };
+  }
+
+  /// Waits until every streamed span that ended has reached beforeSendSpan.
+  ///
+  /// The capture is asynchronous, and on Linux it reads `/proc/meminfo` in a
+  /// subprocess before calling beforeSendSpan: in the CI image that took 61
+  /// to 545 event-loop turns, where `pumpEventQueue()` waits 20. On macOS the
+  /// read is skipped and the span arrives on the first turn, which is why the
+  /// fixed wait held there and failed on Linux, a different test each run.
+  /// So this waits for the deliveries themselves; the deadline only turns a
+  /// capture that never arrives into a failure that says so.
+  Future<void> captured() async {
+    final watch = Stopwatch()..start();
+    while (delivered < ended) {
+      if (watch.elapsed > const Duration(seconds: 10)) {
+        fail('$ended streamed spans ended, only $delivered reached '
+            'beforeSendSpan after ${watch.elapsed}');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+  }
+
   Future<void> initSentry(SentryTraceLifecycle lifecycle) => Sentry.init(
         (options) {
           options.dsn = 'https://public@example.test/1';
           options.transport = _DiscardingTransport();
           options.tracesSampleRate = 1.0;
           options.traceLifecycle = lifecycle;
-          options.beforeSendSpan = (span, hint) => streamed.add(span);
+          countStreamedSpans(options);
           options.beforeSendTransaction = (transaction, hint) {
             transactions.add(transaction);
             return null;
@@ -59,6 +98,8 @@ void main() {
     streamed = [];
     transactions = [];
     events = [];
+    ended = 0;
+    delivered = 0;
   });
 
   tearDown(() => Sentry.close());
@@ -170,7 +211,7 @@ void main() {
         screen = span;
         await client().get<dynamic>('/users/42');
       });
-      await pumpEventQueue();
+      await captured();
 
       final spans = httpSpans().toList();
       expect(spans, hasLength(1),
@@ -191,7 +232,7 @@ void main() {
       await initSentry(SentryTraceLifecycle.stream);
 
       await client().get<dynamic>('/users/42');
-      await pumpEventQueue();
+      await captured();
 
       final spans = httpSpans().toList();
       expect(spans, hasLength(1),
@@ -215,7 +256,7 @@ void main() {
       await initSentry(SentryTraceLifecycle.stream);
 
       await client().get<dynamic>('/users/42');
-      await pumpEventQueue();
+      await captured();
 
       expect(httpSpans(), hasLength(1));
     });
@@ -227,7 +268,7 @@ void main() {
         client().get<dynamic>('/missing'),
         throwsA(isA<ApiException>()),
       );
-      await pumpEventQueue();
+      await captured();
 
       final span = httpSpans().single;
       expect(span.attributes['http.response.status_code']?.value, 404);
@@ -241,7 +282,7 @@ void main() {
     group('a request that never got a response is an error', () {
       Future<SentrySpanV2> spanOf(Future<Object?> request) async {
         await expectLater(request, throwsA(isA<ApiException>()));
-        await pumpEventQueue();
+        await captured();
         final span = httpSpans().single;
         expect(span.isEnded, isTrue);
         expect(span.attributes['http.response.status_code'], isNull,
@@ -286,11 +327,11 @@ void main() {
         options.dsn = 'https://public@example.test/1';
         options.transport = _DiscardingTransport();
         options.tracesSampleRate = 0.0;
-        options.beforeSendSpan = (span, hint) => streamed.add(span);
+        countStreamedSpans(options);
       });
 
       await client().get<dynamic>('/users/42');
-      await pumpEventQueue();
+      await captured();
 
       expect(httpSpans(), isEmpty,
           reason: 'the root span is subject to sampling like any other');
