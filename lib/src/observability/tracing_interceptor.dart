@@ -208,15 +208,23 @@ class _StreamedApiSpan implements ApiSpan {
         'http.response.status_code',
         SentryAttribute.int(statusCode),
       );
-      // A streamed span has two statuses; map them the way the legacy span
-      // reads the same code, so `2xx` is ok in both lifecycles.
-      _span.status =
-          SpanStatus.fromHttpStatusCode(statusCode) == const SpanStatus.ok()
-              ? SentrySpanStatusV2.ok
-              : SentrySpanStatusV2.error;
     }
+    _span.status = _statusOf(statusCode);
     _span.end();
   }
+
+  /// A streamed span has two statuses, and is `ok` unless told otherwise.
+  ///
+  /// A code is read the way the legacy span reads it, so `2xx` is ok in both
+  /// lifecycles. **No code** means the request never got a response — a
+  /// timeout, a dropped connection, a cancellation — and none of those
+  /// succeeded: left at the default, every transport failure reached Sentry
+  /// as a success. `SentrySpanStatusV2` has no finer value for a
+  /// cancellation, so it is an error too.
+  static SentrySpanStatusV2 _statusOf(int? statusCode) => statusCode != null &&
+          SpanStatus.fromHttpStatusCode(statusCode) == const SpanStatus.ok()
+      ? SentrySpanStatusV2.ok
+      : SentrySpanStatusV2.error;
 
   static SentryAttribute? _attributeOf(Object? value) => switch (value) {
         null => null,

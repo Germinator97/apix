@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:apix/apix.dart';
@@ -139,6 +140,53 @@ void main() {
       expect(span.status, SentrySpanStatusV2.error);
     });
 
+    // A request that ends without a response has no status code to map, and
+    // a streamed span is `ok` until told otherwise: timeouts, dropped
+    // connections and cancellations all landed in Sentry as successes, so the
+    // failure rate it showed ignored every transport failure.
+    group('a request that never got a response is an error', () {
+      Future<SentrySpanV2> spanOf(Future<Object?> request) async {
+        await expectLater(request, throwsA(isA<ApiException>()));
+        await pumpEventQueue();
+        final span = httpSpans().single;
+        expect(span.isEnded, isTrue);
+        expect(span.attributes['http.response.status_code'], isNull,
+            reason: 'there was no response, so no code to report');
+        return span;
+      }
+
+      test('a timeout', () async {
+        await initSentry(SentryTraceLifecycle.stream);
+
+        final span = await spanOf(client().get<dynamic>('/timeout'));
+
+        expect(span.status, SentrySpanStatusV2.error);
+      });
+
+      test('a dropped connection', () async {
+        await initSentry(SentryTraceLifecycle.stream);
+
+        final span = await spanOf(client().get<dynamic>('/offline'));
+
+        expect(span.status, SentrySpanStatusV2.error);
+      });
+
+      test('a cancellation', () async {
+        await initSentry(SentryTraceLifecycle.stream);
+
+        // The streamed status has only `ok` and `error`: a cancelled request
+        // did not succeed, so it is an error, like the other two.
+        final token = CancelToken();
+        final request = client().get<dynamic>('/hang', cancelToken: token);
+        await pumpEventQueue();
+        token.cancel('the screen went away');
+
+        final span = await spanOf(request);
+
+        expect(span.status, SentrySpanStatusV2.error);
+      });
+    });
+
     test('nothing is traced when tracesSampleRate is 0', () async {
       await Sentry.init((options) {
         options.dsn = 'https://public@example.test/1';
@@ -197,7 +245,9 @@ class _DiscardingTransport implements Transport {
       const SentryId.empty();
 }
 
-/// `200` with a JSON body, except on `/missing`, which answers `404`.
+/// `200` with a JSON body, except on `/missing`, which answers `404`, and on
+/// three paths that never answer: `/timeout` times out, `/offline` loses the
+/// connection, `/hang` waits until the request is cancelled.
 class _JsonAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
@@ -205,6 +255,22 @@ class _JsonAdapter implements HttpClientAdapter {
     Stream<List<int>>? requestStream,
     Future<dynamic>? cancelFuture,
   ) async {
+    switch (options.uri.path) {
+      case '/timeout':
+        throw DioException.receiveTimeout(
+          timeout: const Duration(seconds: 30),
+          requestOptions: options,
+        );
+      case '/offline':
+        throw DioException.connectionError(
+          requestOptions: options,
+          reason: 'Connection reset by peer',
+        );
+      case '/hang':
+        // Dio settles a cancelled request itself, racing this future against
+        // the token; it is never meant to complete.
+        await Completer<void>().future;
+    }
     final missing = options.uri.path == '/missing';
     return ResponseBody.fromBytes(
       utf8.encode(jsonEncode({'value': 'ok'})),
