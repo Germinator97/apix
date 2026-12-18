@@ -48,12 +48,40 @@ final response = await client.get<Map<String, dynamic>>('/users');
 
 ```yaml
 dependencies:
-  apix: ^5.3.0
+  apix: ^6.0.0
 ```
 
 ```bash
 flutter pub get
 ```
+
+**Requires Flutter 3.44 or newer** (Dart 3.12) — `sentry_flutter` 10's floor.
+Apps on an older Flutter stay on `apix: ^5.3.0`.
+
+### Upgrading from 5.x to 6.0.0
+
+Only Sentry users are affected; nothing else in the API changed.
+
+1. **Flutter 3.44+.** On iOS/macOS, `sentry_flutter` 10 builds with Swift
+   Package Manager (no CocoaPods).
+2. **`SentrySetupOptions.profilesSampleRate`** is removed: delete it.
+3. **`SentrySetupOptions.minTransactionDurationMs`** and
+   **`customBeforeSendTransaction`** are removed. In the default stream
+   lifecycle no transaction is created, so they never ran. To keep
+   transactions and your own filter:
+
+   ```dart
+   configureOptions: (o) {
+     o.traceLifecycle = SentryTraceLifecycle.static;
+     o.beforeSendTransaction = (transaction, hint) => transaction;
+   },
+   ```
+
+4. **Your own `Sentry.startTransaction` / `startChild`** trace nothing in the
+   stream lifecycle: use `Sentry.startSpan`, or the static lifecycle above.
+5. **`TracingConfig`** spans without an active parent are now root spans and
+   count against your span quota; sampling is per trace (see "Performance
+   spans" below).
 
 ---
 
@@ -135,7 +163,7 @@ final client = ApiClientFactory.create(
   // so you can have this without storing anything.
   deduplicationConfig: const DeduplicationConfig(),
 
-  // ⏱️ One performance span per request, under the current Sentry transaction
+  // ⏱️ One performance span per request, under the active Sentry span
   tracingConfig: const TracingConfig(),
 );
 ```
@@ -675,13 +703,25 @@ final client = ApiClientFactory.create(
 );
 ```
 
-Opens one span per request as a child of the current Sentry transaction, with
-method, host, path and final status. One span covers the whole logical
-request — retries and backoff included — because that is what the caller waited
-for. A response served from cache opens none: it spent no time on the network.
+Opens one span per request, with method, host, path and final status. One span
+covers the whole logical request — retries and backoff included — because that
+is what the caller waited for. A response served from cache opens none: it spent
+no time on the network.
 
-Requires an active transaction (`tracesSampleRate` > 0 in `SentrySetup`);
-without one, nothing is traced.
+The span follows the Sentry trace lifecycle (`options.traceLifecycle`):
+
+- **stream** (the sentry_flutter 10 default) — a child of the active span. With
+  no active span, each request becomes a **root span**, which counts against
+  your Sentry span quota.
+- **Sampling is decided per trace, not per request.** Sentry starts a new trace
+  on navigation (with `SentryNavigatorObserver`) and when the app returns to
+  the foreground; every request in between is traced, or none is.
+  `tracesSampleRate` sets the share of traces followed, not the share of
+  requests in a trace.
+- **static** — a child of the transaction bound to the scope; without one,
+  nothing is traced.
+
+Nothing is traced when `tracesSampleRate` is 0.
 
 ### 📦 No dio import required
 
@@ -803,6 +843,9 @@ fields `ErrorTrackingConfig` sends are rendered the same way.
 
 ### 🐛 Sentry Integration
 
+Built on `sentry_flutter` 10 (`>=10.4.0 <11.0.0`), which needs Flutter 3.44 or
+newer and Swift Package Manager on iOS/macOS.
+
 **1. Sentry initialization (in `main.dart`):**
 
 ```dart
@@ -832,14 +875,23 @@ await SentrySetup.init(
     dsn: 'https://xxx@xxx.ingest.sentry.io/xxx',
     environment: 'production',
     configureOptions: (sentryOptions) {
-      sentryOptions.enableTombstone = true; // sentry_flutter >= 9.14
+      sentryOptions.enableTombstone = true; // Android native crash reports
     },
   ),
   appRunner: () => runApp(const MyApp()),
 );
 ```
 
-> The callback runs **after** every apix default, so it can override anything — including `beforeSend`. For composition that preserves apix's network-noise filter, prefer `customBeforeSend` / `customBeforeSendTransaction`.
+> The callback runs **after** every apix default, so it can override anything — including `beforeSend`. For composition that preserves apix's network-noise filter, prefer `customBeforeSend`.
+>
+> apix sets no transaction filter: sentry_flutter 10's default stream lifecycle creates no transactions, so `beforeSendTransaction` would never run. To keep transactions and filter them, opt into the static lifecycle here:
+>
+> ```dart
+> configureOptions: (o) {
+>   o.traceLifecycle = SentryTraceLifecycle.static;
+>   o.beforeSendTransaction = (transaction, hint) => transaction;
+> },
+> ```
 >
 > ⚠️ `SentrySetupOptions.production()` and `.development()` do **not** forward `configureOptions`. To use it, spell the options out with the full constructor as above — the factories are only shorthands for the sample-rate presets.
 

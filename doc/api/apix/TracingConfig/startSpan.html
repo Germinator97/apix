@@ -62,9 +62,8 @@
       </section>
       
 <section class="desc markdown">
-  <p>Opens the span. Defaults to a child of Sentry's current transaction.</p>
-<p>When no transaction is in progress, the default returns null and nothing
-is traced — a span with no parent would be dropped by Sentry anyway.</p>
+  <p>Opens the span. Defaults to <a href="../../apix/TracingConfig/defaultSpanStarter.html">defaultSpanStarter</a>, which follows the
+trace lifecycle Sentry was initialised with.</p>
 </section>
 
       
@@ -99,7 +98,7 @@ is traced — a span with no parent would be dropped by Sentry anyway.</p>
 <footer>
   <span class="no-break">
     apix
-      5.3.0
+      6.0.0
   </span>
   
 </footer>

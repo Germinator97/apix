@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 import 'observer_guard.dart';
+import 'trace_lifecycle_record.dart';
 import '../http/observation_marker.dart';
 
 /// A performance span opened for a single request.
@@ -24,10 +25,8 @@ class TracingConfig {
   /// Whether tracing is active.
   final bool enabled;
 
-  /// Opens the span. Defaults to a child of Sentry's current transaction.
-  ///
-  /// When no transaction is in progress, the default returns null and nothing
-  /// is traced — a span with no parent would be dropped by Sentry anyway.
+  /// Opens the span. Defaults to [defaultSpanStarter], which follows the
+  /// trace lifecycle Sentry was initialised with.
   final SpanStarter startSpan;
 
   /// Creates a [TracingConfig].
@@ -39,13 +38,51 @@ class TracingConfig {
   /// Creates a disabled config.
   factory TracingConfig.disabled() => const TracingConfig(enabled: false);
 
-  /// Starts a child of the transaction Sentry currently holds.
+  /// Opens the request's span in whichever trace lifecycle Sentry runs.
+  ///
+  /// * **Static** (`SentryTraceLifecycle.static`): a child of the transaction
+  ///   bound to the scope. With none bound, nothing is traced, as before
+  ///   sentry_flutter 10 — and when `SentrySetup` configured Sentry, the
+  ///   streaming API is not even asked, since in this lifecycle it only logs
+  ///   that it is unsupported. Sentry initialised some other way leaves apix
+  ///   unable to tell, and that warning can then appear in Sentry's debug log.
+  /// * **Stream** (`SentryTraceLifecycle.stream`, sentry_flutter 10's
+  ///   default): a child of the active span — a screen, a `Sentry.startSpan`
+  ///   callback — and, when none is active, a **root span** of its own. Its
+  ///   sampling follows the current trace, which Sentry renews on navigation
+  ///   and on return to the foreground: every request in a trace is traced,
+  ///   or none is.
+  ///
+  /// Both branches are needed. In stream mode there is no transaction, so
+  /// `Sentry.getSpan()` is null, and `startChild` would be a no-op anyway: a
+  /// starter written for the static world keeps compiling and silently
+  /// traces nothing. In static mode it is the streaming API that does
+  /// nothing. Which mode is live is not public, and neither is the active
+  /// span, so the transaction is tried first and the streaming API second —
+  /// each answers only in its own mode — unless `SentrySetup` recorded the
+  /// static lifecycle, where the second ask is skipped.
   static ApiSpan? defaultSpanStarter(String operation, String description) {
-    final parent = Sentry.getSpan();
-    if (parent == null) return null;
-    return _SentryApiSpan(
-      parent.startChild(operation, description: description),
+    final transaction = Sentry.getSpan();
+    if (transaction != null) {
+      return _SentryApiSpan(
+        transaction.startChild(operation, description: description),
+      );
+    }
+
+    // Static lifecycle, no transaction bound: nothing to trace, as in 5.x.
+    if (TraceLifecycleRecord.configured == SentryTraceLifecycle.static) {
+      return null;
+    }
+
+    final span = Sentry.startInactiveSpan(
+      description,
+      attributes: {'sentry.op': SentryAttribute.string(operation)},
     );
+    // Not sampled, tracing disabled, or the static lifecycle with no
+    // transaction bound under a Sentry apix did not configure: there is
+    // nothing to record.
+    if (span is NoOpSentrySpanV2) return null;
+    return _StreamedApiSpan(span);
   }
 }
 
@@ -163,4 +200,51 @@ class _SentryApiSpan implements ApiSpan {
     }
     _span.finish();
   }
+}
+
+/// Bridges [ApiSpan] onto a streamed Sentry span (sentry_flutter 10).
+class _StreamedApiSpan implements ApiSpan {
+  _StreamedApiSpan(this._span);
+
+  final SentrySpanV2 _span;
+
+  @override
+  void setData(String key, Object? value) {
+    final attribute = _attributeOf(value);
+    if (attribute != null) _span.setAttribute(key, attribute);
+  }
+
+  @override
+  void finish({int? statusCode}) {
+    if (statusCode != null) {
+      _span.setAttribute(
+        'http.response.status_code',
+        SentryAttribute.int(statusCode),
+      );
+    }
+    _span.status = _statusOf(statusCode);
+    _span.end();
+  }
+
+  /// A streamed span has two statuses, and is `ok` unless told otherwise.
+  ///
+  /// A code is read the way the legacy span reads it, so `2xx` is ok in both
+  /// lifecycles. **No code** means the request never got a response — a
+  /// timeout, a dropped connection, a cancellation — and none of those
+  /// succeeded: left at the default, every transport failure reached Sentry
+  /// as a success. `SentrySpanStatusV2` has no finer value for a
+  /// cancellation, so it is an error too.
+  static SentrySpanStatusV2 _statusOf(int? statusCode) => statusCode != null &&
+          SpanStatus.fromHttpStatusCode(statusCode) == const SpanStatus.ok()
+      ? SentrySpanStatusV2.ok
+      : SentrySpanStatusV2.error;
+
+  static SentryAttribute? _attributeOf(Object? value) => switch (value) {
+        null => null,
+        final int v => SentryAttribute.int(v),
+        final double v => SentryAttribute.double(v),
+        final bool v => SentryAttribute.bool(v),
+        // Strings land here too: `toString()` is the identity on them.
+        _ => SentryAttribute.string(value.toString()),
+      };
 }

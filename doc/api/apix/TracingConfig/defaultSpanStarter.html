@@ -64,7 +64,29 @@
     </section>
     
 <section class="desc markdown">
-  <p>Starts a child of the transaction Sentry currently holds.</p>
+  <p>Opens the request's span in whichever trace lifecycle Sentry runs.</p>
+<ul>
+<li><strong>Static</strong> (<code>SentryTraceLifecycle.static</code>): a child of the transaction
+bound to the scope. With none bound, nothing is traced, as before
+sentry_flutter 10 — and when <code>SentrySetup</code> configured Sentry, the
+streaming API is not even asked, since in this lifecycle it only logs
+that it is unsupported. Sentry initialised some other way leaves apix
+unable to tell, and that warning can then appear in Sentry's debug log.</li>
+<li><strong>Stream</strong> (<code>SentryTraceLifecycle.stream</code>, sentry_flutter 10's
+default): a child of the active span — a screen, a <code>Sentry.startSpan</code>
+callback — and, when none is active, a <strong>root span</strong> of its own. Its
+sampling follows the current trace, which Sentry renews on navigation
+and on return to the foreground: every request in a trace is traced,
+or none is.</li>
+</ul>
+<p>Both branches are needed. In stream mode there is no transaction, so
+<code>Sentry.getSpan()</code> is null, and <code>startChild</code> would be a no-op anyway: a
+starter written for the static world keeps compiling and silently
+traces nothing. In static mode it is the streaming API that does
+nothing. Which mode is live is not public, and neither is the active
+span, so the transaction is tried first and the streaming API second —
+each answers only in its own mode — unless <code>SentrySetup</code> recorded the
+static lifecycle, where the second ask is skipped.</p>
 </section>
 
 
@@ -72,11 +94,27 @@
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">static ApiSpan? defaultSpanStarter(String operation, String description) {
-  final parent = Sentry.getSpan();
-  if (parent == null) return null;
-  return _SentryApiSpan(
-    parent.startChild(operation, description: description),
+  final transaction = Sentry.getSpan();
+  if (transaction != null) {
+    return _SentryApiSpan(
+      transaction.startChild(operation, description: description),
+    );
+  }
+
+  &#47;&#47; Static lifecycle, no transaction bound: nothing to trace, as in 5.x.
+  if (TraceLifecycleRecord.configured == SentryTraceLifecycle.static) {
+    return null;
+  }
+
+  final span = Sentry.startInactiveSpan(
+    description,
+    attributes: {&#39;sentry.op&#39;: SentryAttribute.string(operation)},
   );
+  &#47;&#47; Not sampled, tracing disabled, or the static lifecycle with no
+  &#47;&#47; transaction bound under a Sentry apix did not configure: there is
+  &#47;&#47; nothing to record.
+  if (span is NoOpSentrySpanV2) return null;
+  return _StreamedApiSpan(span);
 }</code></pre>
 </section>
 
@@ -105,7 +143,7 @@
 <footer>
   <span class="no-break">
     apix
-      5.3.0
+      6.0.0
   </span>
   
 </footer>

@@ -53,9 +53,11 @@ latest of the dependency range** — which is exactly what the CI matrix does
 
 ## Reproducing the CI matrix locally
 
-CI pins **Flutter 3.24.0** for `format`/`test` and uses the **latest stable** for
-`analyze`. Mirror both with FVM: use `3.24.5` (≈ CI test) and a recent stable
-(e.g. `3.47.x`, ≈ CI analyze). Replace `<flutter>` with the version under test.
+CI pins **Flutter 3.24.0** for `format`, **3.44.0** for `test` — the package's
+floor, sentry_flutter 10's — and uses the **latest stable** for `analyze`.
+Mirror them with FVM: `3.24.5` (≈ CI format), `3.44.0` (≈ CI test) and a recent
+stable (e.g. `3.50.x`, ≈ CI analyze). Replace `<flutter>` with the version under
+test.
 
 ⚠️ A fresh resolution means **no lock**. `pub get` never moves a locked version
 that still satisfies the constraint, so a lock left by an earlier run keeps the
@@ -77,12 +79,13 @@ flutter test
 dart analyze --fatal-infos lib test
 flutter test
 
-# --- The flutter_secure_storage range (plugin-floor / plugin-latest) ---
+# --- The plugin ranges (plugin-floor / plugin-latest) ---
 rm -f pubspec.lock
 <recent stable> pub get           # 11.x resolves from Flutter 3.38 only
 grep -A7 '^  flutter_secure_storage:$' pubspec.lock | grep version
 flutter test
-<flutter> pub downgrade flutter_secure_storage   # the 10.0.0 floor
+# both floors at once, as plugin-floor does: 10.0.0 and 10.4.0
+<flutter> pub downgrade flutter_secure_storage sentry_flutter
 flutter test
 ```
 
@@ -93,7 +96,8 @@ the bound the same way: `flutter test integration_test -d <serial>
 demo.
 
 Run the `analyze` step on the recent stable too — a newer analyzer surfaces lints
-the pinned 3.24.x does not (e.g. `unreachable_switch_default`).
+the pinned 3.44.x does not, as `unreachable_switch_default` once did for the
+old 3.24 pin.
 
 ## Recurring gotchas
 

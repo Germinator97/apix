@@ -5,6 +5,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../errors/api_exception.dart';
 import '../errors/network_exception.dart';
+import 'trace_lifecycle_record.dart';
 
 /// Configuration options for Sentry initialization.
 class SentrySetupOptions {
@@ -22,9 +23,6 @@ class SentrySetupOptions {
 
   /// Sample rate for performance traces (0.0 to 1.0).
   final double tracesSampleRate;
-
-  /// Sample rate for profiling (0.0 to 1.0).
-  final double profilesSampleRate;
 
   /// Sample rate for error replays (0.0 to 1.0).
   final double replayOnErrorSampleRate;
@@ -45,7 +43,8 @@ class SentrySetupOptions {
   /// your users can read it.
   final bool sendDefaultPii;
 
-  /// Whether to capture failed HTTP requests.
+  /// Whether to capture failed HTTP requests — in Dart and, as with
+  /// sentry_flutter 9, in the native iOS/Android SDKs.
   final bool captureFailedRequests;
 
   /// Whether to enable ANR (Application Not Responding) detection.
@@ -54,25 +53,23 @@ class SentrySetupOptions {
   /// Whether to filter network noise errors.
   final bool filterNetworkNoise;
 
-  /// Minimum transaction duration in milliseconds to report.
-  final int minTransactionDurationMs;
-
   /// Custom beforeSend callback.
   final FutureOr<SentryEvent?> Function(SentryEvent event, Hint hint)?
       customBeforeSend;
 
-  /// Custom beforeSendTransaction callback.
-  final FutureOr<SentryTransaction?> Function(
-    SentryTransaction transaction,
-    Hint hint,
-  )? customBeforeSendTransaction;
+  // There is no transaction filter any more. `minTransactionDurationMs` and
+  // `customBeforeSendTransaction` went through `beforeSendTransaction`, which
+  // sentry_flutter 10's default stream lifecycle never calls: no transaction
+  // is ever created. They left with sentry 10, like `profilesSampleRate`,
+  // rather than stay as options that look set and do nothing. An app that
+  // wants transactions and a filter on them opts into the static lifecycle
+  // through [configureOptions], and sets `beforeSendTransaction` there.
 
   /// Escape hatch for tuning [SentryFlutterOptions] not exposed by apix.
   ///
   /// Invoked **last**, after every apix default — so it can override anything,
-  /// including `beforeSend` / `beforeSendTransaction`. For composition that
-  /// preserves apix's network-noise filter, prefer [customBeforeSend] /
-  /// [customBeforeSendTransaction] instead.
+  /// including `beforeSend`. For composition that preserves apix's
+  /// network-noise filter, prefer [customBeforeSend] instead.
   ///
   /// Typical use: enable Sentry options introduced in newer SDK versions
   /// without waiting for an apix release (e.g. `enableTombstone`,
@@ -88,16 +85,13 @@ class SentrySetupOptions {
     this.enabled = true,
     this.sampleRate = 1.0,
     this.tracesSampleRate = 0.5,
-    this.profilesSampleRate = 0.1,
     this.replayOnErrorSampleRate = 1.0,
     this.replaySessionSampleRate = 0.1,
     this.sendDefaultPii = false,
     this.captureFailedRequests = true,
     this.anrEnabled = false,
     this.filterNetworkNoise = true,
-    this.minTransactionDurationMs = 100,
     this.customBeforeSend,
-    this.customBeforeSendTransaction,
     this.configureOptions,
   });
 
@@ -110,7 +104,6 @@ class SentrySetupOptions {
         dsn: dsn,
         environment: environment,
         tracesSampleRate: 0.5,
-        profilesSampleRate: 0.1,
         replayOnErrorSampleRate: 1.0,
         replaySessionSampleRate: 0.1,
       );
@@ -124,7 +117,6 @@ class SentrySetupOptions {
         dsn: dsn,
         environment: environment,
         tracesSampleRate: 0.0,
-        profilesSampleRate: 0.0,
         replayOnErrorSampleRate: 0.0,
         replaySessionSampleRate: 0.0,
       );
@@ -223,77 +215,80 @@ class SentrySetup {
     Future<void> Function() appRunner,
   ) async {
     await SentryFlutter.init(
-      (sentryOptions) {
-        sentryOptions.dsn = options.dsn;
-        sentryOptions.environment = options.environment;
-
-        sentryOptions.sendDefaultPii = options.sendDefaultPii;
-        sentryOptions.sampleRate = options.sampleRate;
-
-        // Disable tracing in debug mode
-        sentryOptions.tracesSampleRate =
-            kDebugMode ? 0.0 : options.tracesSampleRate;
-
-        // Profiling and replay are now actually wired.
-        //
-        // These three were accepted by `SentrySetupOptions`, documented, and
-        // set by both of its factories — while the lines that applied them sat
-        // commented out behind "available in newer versions". That note was
-        // stale: the pubspec requires sentry_flutter >=9.0.0, which exposes
-        // `profilesSampleRate` and `replay.*`. So
-        // `SentrySetupOptions.production()` configured three things that did
-        // nothing, and nothing anywhere said so — the worst kind of option,
-        // one that looks set.
-        // `@meta.experimental` on sentry_flutter's side, and deliberately used
-        // anyway: the alternative is an option apix documents and never
-        // applies, which is the defect this block exists to close. Newer Dart
-        // SDKs warn on it (`experimental_member_use`), so the choice is stated
-        // here rather than left to whoever next sees the CI go red. Revisit if
-        // sentry_flutter changes the signature — that is what the annotation
-        // reserves the right to do.
-        // ignore: experimental_member_use
-        sentryOptions.profilesSampleRate =
-            kDebugMode ? 0.0 : options.profilesSampleRate;
-        sentryOptions.replay.onErrorSampleRate =
-            kDebugMode ? 0.0 : options.replayOnErrorSampleRate;
-        sentryOptions.replay.sessionSampleRate =
-            kDebugMode ? 0.0 : options.replaySessionSampleRate;
-
-        sentryOptions.debug = kDebugMode;
-        sentryOptions.captureFailedRequests = options.captureFailedRequests;
-        sentryOptions.anrEnabled = options.anrEnabled;
-
-        // Session and performance tracking
-        sentryOptions.enableAutoSessionTracking = true;
-        sentryOptions.enableAutoPerformanceTracing = true;
-
-        // Event filtering
-        sentryOptions.beforeSend = (event, hint) => _beforeSend(
-              event,
-              hint,
-              options,
-            );
-
-        sentryOptions.beforeSendTransaction =
-            (transaction, hint) => _beforeSendTransaction(
-                  transaction,
-                  hint,
-                  options,
-                );
-
-        // Escape hatch: invoked last so consumers can override any option.
-        // Guarded to avoid crashing app startup on a faulty callback.
-        if (options.configureOptions != null) {
-          try {
-            options.configureOptions!(sentryOptions);
-          } catch (e, st) {
-            debugPrint('⚠️ [Sentry] configureOptions threw: $e\n$st');
-            if (kDebugMode) rethrow;
-          }
-        }
-      },
+      (sentryOptions) => _configure(sentryOptions, options),
       appRunner: appRunner,
     );
+  }
+
+  /// Applies [options] to [sentryOptions], exactly as [init] does. Test-only.
+  ///
+  /// `SentryFlutter.init` needs a live platform channel, so without this the
+  /// mapping from apix's options to Sentry's could only be read, never run —
+  /// and a field copied to the wrong option, or to none, compiles.
+  @visibleForTesting
+  static void configureForTesting(
+    SentryFlutterOptions sentryOptions,
+    SentrySetupOptions options,
+  ) =>
+      _configure(sentryOptions, options);
+
+  static void _configure(
+    SentryFlutterOptions sentryOptions,
+    SentrySetupOptions options,
+  ) {
+    sentryOptions.dsn = options.dsn;
+    sentryOptions.environment = options.environment;
+
+    sentryOptions.sendDefaultPii = options.sendDefaultPii;
+    sentryOptions.sampleRate = options.sampleRate;
+
+    // Disable tracing in debug mode
+    sentryOptions.tracesSampleRate =
+        kDebugMode ? 0.0 : options.tracesSampleRate;
+
+    // Replay is wired, not merely accepted: these options sat commented
+    // out once, so `SentrySetupOptions.production()` configured things
+    // that did nothing — the worst kind of option, one that looks set.
+    // The profiling rate went the same way in reverse: sentry_flutter 10
+    // removed SDK profiling, and the option left apix with it rather
+    // than linger as one more that looks set and does nothing.
+    sentryOptions.replay.onErrorSampleRate =
+        kDebugMode ? 0.0 : options.replayOnErrorSampleRate;
+    sentryOptions.replay.sessionSampleRate =
+        kDebugMode ? 0.0 : options.replaySessionSampleRate;
+
+    sentryOptions.debug = kDebugMode;
+    sentryOptions.captureFailedRequests = options.captureFailedRequests;
+    // sentry_flutter 9 forwarded captureFailedRequests to the native SDKs;
+    // 10 reads this separate flag, off by default. One apix option keeps
+    // driving both, as it did.
+    sentryOptions.captureNativeFailedRequests = options.captureFailedRequests;
+    sentryOptions.anrEnabled = options.anrEnabled;
+
+    // Session and performance tracking
+    sentryOptions.enableAutoSessionTracking = true;
+    sentryOptions.enableAutoPerformanceTracing = true;
+
+    // Event filtering
+    sentryOptions.beforeSend = (event, hint) => _beforeSend(
+          event,
+          hint,
+          options,
+        );
+
+    // Escape hatch: invoked last so consumers can override any option.
+    // Guarded to avoid crashing app startup on a faulty callback.
+    if (options.configureOptions != null) {
+      try {
+        options.configureOptions!(sentryOptions);
+      } catch (e, st) {
+        debugPrint('⚠️ [Sentry] configureOptions threw: $e\n$st');
+        if (kDebugMode) rethrow;
+      }
+    }
+
+    // Read last, so a lifecycle chosen in configureOptions is the one seen.
+    TraceLifecycleRecord.configured = sentryOptions.traceLifecycle;
   }
 
   /// Resets the one-shot guard. Test-only.
@@ -320,23 +315,6 @@ class SentrySetup {
   ) =>
       _beforeSend(event, hint, options);
 
-  /// Whether a transaction running from [start] to [end] is too short to be
-  /// worth reporting, per [SentrySetupOptions.minTransactionDurationMs].
-  ///
-  /// Extracted so the rule can be tested without building a real
-  /// `SentryTransaction`, which needs an `@internal` `SentryTracer` — importing
-  /// sentry's internals from a test would couple this suite to a private shape
-  /// across the whole declared `>=9.0.0 <10.0.0` range, and turn a CI red
-  /// without a line of apix changing.
-  ///
-  /// A null [end] means the transaction has no measurable duration, which is
-  /// not a reason to drop it.
-  @visibleForTesting
-  static bool isTooShort(DateTime start, DateTime? end, int minDurationMs) {
-    if (end == null) return false;
-    return end.difference(start).inMilliseconds < minDurationMs;
-  }
-
   static FutureOr<SentryEvent?> _beforeSend(
     SentryEvent event,
     Hint hint,
@@ -361,35 +339,6 @@ class SentrySetup {
     }
 
     return event;
-  }
-
-  static FutureOr<SentryTransaction?> _beforeSendTransaction(
-    SentryTransaction transaction,
-    Hint hint,
-    SentrySetupOptions options,
-  ) {
-    // Filter short transactions. The rule lives in [isTooShort] so it can be
-    // exercised without constructing a SentryTransaction.
-    if (isTooShort(
-      transaction.startTimestamp,
-      transaction.timestamp,
-      options.minTransactionDurationMs,
-    )) {
-      return null;
-    }
-
-    // Call custom beforeSendTransaction if provided.
-    //
-    // Forwarding the real hint, not a fresh one: this used to build `Hint()`
-    // on the spot, so every attachment and every piece of context Sentry had
-    // gathered for the transaction was dropped before the consumer's callback
-    // ever saw it — and a callback reading an empty hint looks exactly like one
-    // reading a hint that happens to be empty.
-    if (options.customBeforeSendTransaction != null) {
-      return options.customBeforeSendTransaction!(transaction, hint);
-    }
-
-    return transaction;
   }
 
   /// Checks if an event is a network noise error that should be filtered.

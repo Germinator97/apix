@@ -4,13 +4,12 @@ import 'package:apix/apix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
-/// Guards the two functions that decide what Sentry never sees.
+/// Guards the function that decides what Sentry never sees.
 ///
-/// `beforeSend` and `beforeSendTransaction` are filters, and a filter is the
-/// one kind of component whose bug is invisible by construction: it produces an
-/// absence, and an absence reads as a quiet day. These two sit inside the
-/// reporting channel itself, so a mistake here also removes the instrument that
-/// would have denounced it.
+/// `beforeSend` is a filter, and a filter is the one kind of component whose
+/// bug is invisible by construction: it produces an absence, and an absence
+/// reads as a quiet day. It sits inside the reporting channel itself, so a
+/// mistake here also removes the instrument that would have denounced it.
 ///
 /// `isNetworkNoiseError` had exactly that history — it discarded every server
 /// error ApiX reported, for months, silently. These tests exercise what
@@ -19,18 +18,13 @@ void main() {
   SentrySetupOptions optionsWith({
     bool filterNetworkNoise = true,
     String environment = 'production',
-    int minTransactionDurationMs = 100,
     FutureOr<SentryEvent?> Function(SentryEvent, Hint)? customBeforeSend,
-    FutureOr<SentryTransaction?> Function(SentryTransaction, Hint)?
-        customBeforeSendTransaction,
   }) =>
       SentrySetupOptions(
         dsn: 'https://public@example.test/1',
         environment: environment,
         filterNetworkNoise: filterNetworkNoise,
-        minTransactionDurationMs: minTransactionDurationMs,
         customBeforeSend: customBeforeSend,
-        customBeforeSendTransaction: customBeforeSendTransaction,
       );
 
   SentryEvent eventFor(Object error) => SentryEvent(
@@ -151,61 +145,49 @@ void main() {
     });
   });
 
-  group('beforeSendTransaction — the duration rule', () {
-    // The rule is tested through `isTooShort` rather than through a real
-    // SentryTransaction: building one needs an `@internal` SentryTracer, and
-    // importing sentry's internals here would couple this suite to a private
-    // shape across the whole declared >=9.0.0 <10.0.0 range.
-    final start = DateTime.utc(2026);
+  group('what apix hands Sentry', () {
+    SentryFlutterOptions configured(SentrySetupOptions options) {
+      final sentryOptions = SentryFlutterOptions();
+      SentrySetup.configureForTesting(sentryOptions, options);
+      return sentryOptions;
+    }
 
-    test('a short transaction is dropped', () {
+    test('captureFailedRequests also reaches the native SDKs', () {
+      // sentry_flutter 9 forwarded captureFailedRequests to the native
+      // layer; 10 reads a separate captureNativeFailedRequests, off by
+      // default. Not setting it silently stopped native failed-request
+      // capture for every app on the apix default.
       expect(
-        SentrySetup.isTooShort(
-            start, start.add(const Duration(milliseconds: 10)), 100),
+        configured(optionsWith()).captureNativeFailedRequests,
         isTrue,
       );
     });
 
-    test('a long one is kept', () {
-      expect(
-        SentrySetup.isTooShort(
-            start, start.add(const Duration(milliseconds: 500)), 100),
-        isFalse,
-      );
+    test('and turning it off turns both off', () {
+      final sentryOptions = configured(const SentrySetupOptions(
+        dsn: 'https://public@example.test/1',
+        environment: 'production',
+        captureFailedRequests: false,
+      ));
+
+      expect(sentryOptions.captureFailedRequests, isFalse);
+      expect(sentryOptions.captureNativeFailedRequests, isFalse,
+          reason: 'the option is copied, not forced on');
     });
 
-    test('the boundary is not dropped', () {
-      expect(
-        SentrySetup.isTooShort(
-            start, start.add(const Duration(milliseconds: 100)), 100),
-        isFalse,
-        reason: 'the threshold is a minimum, not an exclusion',
-      );
-    });
-
-    test('the threshold is the configured one, not a constant', () {
-      expect(
-        SentrySetup.isTooShort(
-            start, start.add(const Duration(milliseconds: 10)), 5),
-        isFalse,
-        reason: 'asserting only the default would leave the option itself '
-            'unguarded — the exact shape of an inert setting',
-      );
-    });
-
-    test('a transaction with no end timestamp is kept', () {
-      expect(SentrySetup.isTooShort(start, null, 100), isFalse,
-          reason: 'no measurable duration is not a reason to drop it');
+    test('no transaction filter is installed', () {
+      // It would never run in the default stream lifecycle, and in the
+      // static one it is the consumer's to set (see configureOptions).
+      expect(configured(optionsWith()).beforeSendTransaction, isNull);
     });
   });
 
   group('SentrySetupOptions — the factories set what they claim', () {
-    test('production wires profiling and replay', () {
+    test('production wires tracing and replay', () {
       final options =
           SentrySetupOptions.production(dsn: 'https://public@example.test/1');
 
       expect(options.tracesSampleRate, 0.5);
-      expect(options.profilesSampleRate, 0.1);
       expect(options.replayOnErrorSampleRate, 1.0);
       expect(options.replaySessionSampleRate, 0.1);
       expect(options.environment, 'production');
@@ -216,7 +198,6 @@ void main() {
           SentrySetupOptions.development(dsn: 'https://public@example.test/1');
 
       expect(options.tracesSampleRate, 0.0);
-      expect(options.profilesSampleRate, 0.0);
       expect(options.replayOnErrorSampleRate, 0.0);
       expect(options.replaySessionSampleRate, 0.0);
     });

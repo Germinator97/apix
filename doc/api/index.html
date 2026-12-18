@@ -97,10 +97,43 @@ final response = await client.get&lt;Map&lt;String, dynamic&gt;&gt;('/users');
 <hr>
 <h2 id="installation">Installation</h2>
 <pre class="language-yaml"><code class="language-yaml">dependencies:
-  apix: ^5.3.0
+  apix: ^6.0.0
 </code></pre>
 <pre class="language-bash"><code class="language-bash">flutter pub get
 </code></pre>
+<p><strong>Requires Flutter 3.44 or newer</strong> (Dart 3.12) — <code>sentry_flutter</code> 10's floor.
+Apps on an older Flutter stay on <code>apix: ^5.3.0</code>.</p>
+<h3 id="upgrading-from-5x-to-600">Upgrading from 5.x to 6.0.0</h3>
+<p>Only Sentry users are affected; nothing else in the API changed.</p>
+<ol>
+<li>
+<p><strong>Flutter 3.44+.</strong> On iOS/macOS, <code>sentry_flutter</code> 10 builds with Swift
+Package Manager (no CocoaPods).</p>
+</li>
+<li>
+<p><strong><code>SentrySetupOptions.profilesSampleRate</code></strong> is removed: delete it.</p>
+</li>
+<li>
+<p><strong><code>SentrySetupOptions.minTransactionDurationMs</code></strong> and
+<strong><code>customBeforeSendTransaction</code></strong> are removed. In the default stream
+lifecycle no transaction is created, so they never ran. To keep
+transactions and your own filter:</p>
+<pre class="language-dart"><code class="language-dart">configureOptions: (o) {
+  o.traceLifecycle = SentryTraceLifecycle.static;
+  o.beforeSendTransaction = (transaction, hint) =&gt; transaction;
+},
+</code></pre>
+</li>
+<li>
+<p><strong>Your own <code>Sentry.startTransaction</code> / <code>startChild</code></strong> trace nothing in the
+stream lifecycle: use <code>Sentry.startSpan</code>, or the static lifecycle above.</p>
+</li>
+<li>
+<p><strong><code>TracingConfig</code></strong> spans without an active parent are now root spans and
+count against your span quota; sampling is per trace (see "Performance
+spans" below).</p>
+</li>
+</ol>
 <hr>
 <h2 id="full-configuration">Full Configuration</h2>
 <p>ApiX supports declarative configuration with 8 optional config blocks:</p>
@@ -177,7 +210,7 @@ final client = ApiClientFactory.create(
   // so you can have this without storing anything.
   deduplicationConfig: const DeduplicationConfig(),
 
-  // ⏱️ One performance span per request, under the current Sentry transaction
+  // ⏱️ One performance span per request, under the active Sentry span
   tracingConfig: const TracingConfig(),
 );
 </code></pre>
@@ -657,12 +690,24 @@ and is purged, rather than throwing on the request path.</p>
   tracingConfig: const TracingConfig(),
 );
 </code></pre>
-<p>Opens one span per request as a child of the current Sentry transaction, with
-method, host, path and final status. One span covers the whole logical
-request — retries and backoff included — because that is what the caller waited
-for. A response served from cache opens none: it spent no time on the network.</p>
-<p>Requires an active transaction (<code>tracesSampleRate</code> &gt; 0 in <code>SentrySetup</code>);
-without one, nothing is traced.</p>
+<p>Opens one span per request, with method, host, path and final status. One span
+covers the whole logical request — retries and backoff included — because that
+is what the caller waited for. A response served from cache opens none: it spent
+no time on the network.</p>
+<p>The span follows the Sentry trace lifecycle (<code>options.traceLifecycle</code>):</p>
+<ul>
+<li><strong>stream</strong> (the sentry_flutter 10 default) — a child of the active span. With
+no active span, each request becomes a <strong>root span</strong>, which counts against
+your Sentry span quota.</li>
+<li><strong>Sampling is decided per trace, not per request.</strong> Sentry starts a new trace
+on navigation (with <code>SentryNavigatorObserver</code>) and when the app returns to
+the foreground; every request in between is traced, or none is.
+<code>tracesSampleRate</code> sets the share of traces followed, not the share of
+requests in a trace.</li>
+<li><strong>static</strong> — a child of the transaction bound to the scope; without one,
+nothing is traced.</li>
+</ul>
+<p>Nothing is traced when <code>tracesSampleRate</code> is 0.</p>
 <h3 id="-no-dio-import-required">📦 No dio import required</h3>
 <p>apix re-exports the dio types its own API hands back, so consumer code — and,
 more to the point, consumer <em>tests</em> — need not depend on <code>package:dio</code>
@@ -784,6 +829,8 @@ beyond them: a <code>Uint8List</code> — a download, an upload — prints
 fields <code>ErrorTrackingConfig</code> sends are rendered the same way.</p>
 <hr>
 <h3 id="-sentry-integration">🐛 Sentry Integration</h3>
+<p>Built on <code>sentry_flutter</code> 10 (<code>&gt;=10.4.0 &lt;11.0.0</code>), which needs Flutter 3.44 or
+newer and Swift Package Manager on iOS/macOS.</p>
 <p><strong>1. Sentry initialization (in <code>main.dart</code>):</strong></p>
 <pre class="language-dart"><code class="language-dart">void main() async {
   await SentrySetup.init(
@@ -808,14 +855,20 @@ await SentrySetup.init(
     dsn: 'https://xxx@xxx.ingest.sentry.io/xxx',
     environment: 'production',
     configureOptions: (sentryOptions) {
-      sentryOptions.enableTombstone = true; // sentry_flutter &gt;= 9.14
+      sentryOptions.enableTombstone = true; // Android native crash reports
     },
   ),
   appRunner: () =&gt; runApp(const MyApp()),
 );
 </code></pre>
 <blockquote>
-<p>The callback runs <strong>after</strong> every apix default, so it can override anything — including <code>beforeSend</code>. For composition that preserves apix's network-noise filter, prefer <code>customBeforeSend</code> / <code>customBeforeSendTransaction</code>.</p>
+<p>The callback runs <strong>after</strong> every apix default, so it can override anything — including <code>beforeSend</code>. For composition that preserves apix's network-noise filter, prefer <code>customBeforeSend</code>.</p>
+<p>apix sets no transaction filter: sentry_flutter 10's default stream lifecycle creates no transactions, so <code>beforeSendTransaction</code> would never run. To keep transactions and filter them, opt into the static lifecycle here:</p>
+<pre class="language-dart"><code class="language-dart">configureOptions: (o) {
+  o.traceLifecycle = SentryTraceLifecycle.static;
+  o.beforeSendTransaction = (transaction, hint) =&gt; transaction;
+},
+</code></pre>
 <p>⚠️ <code>SentrySetupOptions.production()</code> and <code>.development()</code> do <strong>not</strong> forward <code>configureOptions</code>. To use it, spell the options out with the full constructor as above — the factories are only shorthands for the sample-rate presets.</p>
 </blockquote>
 <p><strong>2. API client configuration:</strong></p>
@@ -1759,7 +1812,7 @@ an error.</p>
 <footer>
   <span class="no-break">
     apix
-      5.3.0
+      6.0.0
   </span>
   
 </footer>
