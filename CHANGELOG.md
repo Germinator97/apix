@@ -1,42 +1,33 @@
-## Unreleased
-
-Needs Flutter 3.44 or newer, sentry_flutter 10's floor. Apps on an older
-Flutter stay on apix 5.x.
+## 6.0.0
 
 ### Breaking
 
-* `sentry_flutter` is now `>=10.4.0 <11.0.0`, and the SDK floor Flutter 3.44
-  (Dart 3.12). sentry_flutter 10 drops CocoaPods: iOS/macOS apps build with
-  Swift Package Manager. Android minSdk stays 24.
-* `SentrySetupOptions.profilesSampleRate` is removed — sentry_flutter 10 removed
-  SDK profiling. Delete `profilesSampleRate: …` at your call sites.
+* Flutter 3.44 or newer (Dart 3.12), and `sentry_flutter` `>=10.4.0 <11.0.0`.
+  Apps on an older Flutter stay on apix 5.x. sentry_flutter 10 drops
+  CocoaPods: iOS/macOS apps build with Swift Package Manager.
+* `SentrySetupOptions.profilesSampleRate` is removed (SDK profiling is gone in
+  sentry_flutter 10): delete it at your call sites.
 * `SentrySetupOptions.minTransactionDurationMs` and `customBeforeSendTransaction`
-  are removed: in sentry_flutter 10's default stream lifecycle no transaction
-  is created, so they never ran. To keep transactions and your own filter:
-  `configureOptions: (o) { o.traceLifecycle = SentryTraceLifecycle.static;
-  o.beforeSendTransaction = ...; }`.
-* In that default stream lifecycle your own `Sentry.startTransaction` and
-  `startChild` trace nothing — use `Sentry.startSpan`, or the static lifecycle
-  above.
-* `TracingConfig` spans follow sentry_flutter 10's default streaming lifecycle:
-  a child of the active span, or — with none — a root span of its own, which
-  counts against your Sentry span quota. Sampling is decided per trace, which
-  Sentry renews on navigation and on return to the foreground, not per
-  request: lowering `tracesSampleRate` follows fewer traces, each in full. A
-  request that got no response (timeout, lost connection, cancel) ends as an
-  error. The static lifecycle keeps the 5.x behaviour (child of the bound
-  transaction, else nothing).
+  are removed: sentry 10's default stream lifecycle creates no transaction, so
+  they never ran. To keep transactions and your own filter, in
+  `configureOptions`: `o.traceLifecycle = SentryTraceLifecycle.static;
+  o.beforeSendTransaction = ...;`.
+* In the default stream lifecycle your own `Sentry.startTransaction` and
+  `startChild` trace nothing: use `Sentry.startSpan`, or the static lifecycle.
+* `TracingConfig` spans follow the stream lifecycle: a child of the active span,
+  else a root span of its own (counted against your span quota). Sampling is
+  per trace, not per request. A request with no response ends as an error. The
+  static lifecycle keeps the 5.x behaviour.
 
 ### Fixed
 
-* `captureFailedRequests` still drives native failed-request capture, now
-  `captureNativeFailedRequests` in sentry_flutter 10 (off by default there).
+* `captureFailedRequests` still drives native failed-request capture
+  (`captureNativeFailedRequests` in sentry_flutter 10, off by default there).
 
 ### Docs
 
-* The demo app builds with AGP 9.3.1, Gradle 9.5.0 and Kotlin 2.4.20, as
-  `flutter create` does on Flutter 3.50. apix imposes none of these on your
-  app.
+* README: migration guide from 5.x. The demo app builds with AGP 9.3.1,
+  Gradle 9.5.0 and Kotlin 2.4.20; apix imposes none of these on your app.
 
 ## 5.3.0
 

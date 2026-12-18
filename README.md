@@ -48,12 +48,40 @@ final response = await client.get<Map<String, dynamic>>('/users');
 
 ```yaml
 dependencies:
-  apix: ^5.3.0
+  apix: ^6.0.0
 ```
 
 ```bash
 flutter pub get
 ```
+
+**Requires Flutter 3.44 or newer** (Dart 3.12) — `sentry_flutter` 10's floor.
+Apps on an older Flutter stay on `apix: ^5.3.0`.
+
+### Upgrading from 5.x to 6.0.0
+
+Only Sentry users are affected; nothing else in the API changed.
+
+1. **Flutter 3.44+.** On iOS/macOS, `sentry_flutter` 10 builds with Swift
+   Package Manager (no CocoaPods).
+2. **`SentrySetupOptions.profilesSampleRate`** is removed: delete it.
+3. **`SentrySetupOptions.minTransactionDurationMs`** and
+   **`customBeforeSendTransaction`** are removed. In the default stream
+   lifecycle no transaction is created, so they never ran. To keep
+   transactions and your own filter:
+
+   ```dart
+   configureOptions: (o) {
+     o.traceLifecycle = SentryTraceLifecycle.static;
+     o.beforeSendTransaction = (transaction, hint) => transaction;
+   },
+   ```
+
+4. **Your own `Sentry.startTransaction` / `startChild`** trace nothing in the
+   stream lifecycle: use `Sentry.startSpan`, or the static lifecycle above.
+5. **`TracingConfig`** spans without an active parent are now root spans and
+   count against your span quota; sampling is per trace (see "Performance
+   spans" below).
 
 ---
 
