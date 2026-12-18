@@ -97,10 +97,43 @@ final response = await client.get&lt;Map&lt;String, dynamic&gt;&gt;('/users');
 <hr>
 <h2 id="installation">Installation</h2>
 <pre class="language-yaml"><code class="language-yaml">dependencies:
-  apix: ^5.3.0
+  apix: ^6.0.0
 </code></pre>
 <pre class="language-bash"><code class="language-bash">flutter pub get
 </code></pre>
+<p><strong>Requires Flutter 3.44 or newer</strong> (Dart 3.12) — <code>sentry_flutter</code> 10's floor.
+Apps on an older Flutter stay on <code>apix: ^5.3.0</code>.</p>
+<h3 id="upgrading-from-5x-to-600">Upgrading from 5.x to 6.0.0</h3>
+<p>Only Sentry users are affected; nothing else in the API changed.</p>
+<ol>
+<li>
+<p><strong>Flutter 3.44+.</strong> On iOS/macOS, <code>sentry_flutter</code> 10 builds with Swift
+Package Manager (no CocoaPods).</p>
+</li>
+<li>
+<p><strong><code>SentrySetupOptions.profilesSampleRate</code></strong> is removed: delete it.</p>
+</li>
+<li>
+<p><strong><code>SentrySetupOptions.minTransactionDurationMs</code></strong> and
+<strong><code>customBeforeSendTransaction</code></strong> are removed. In the default stream
+lifecycle no transaction is created, so they never ran. To keep
+transactions and your own filter:</p>
+<pre class="language-dart"><code class="language-dart">configureOptions: (o) {
+  o.traceLifecycle = SentryTraceLifecycle.static;
+  o.beforeSendTransaction = (transaction, hint) =&gt; transaction;
+},
+</code></pre>
+</li>
+<li>
+<p><strong>Your own <code>Sentry.startTransaction</code> / <code>startChild</code></strong> trace nothing in the
+stream lifecycle: use <code>Sentry.startSpan</code>, or the static lifecycle above.</p>
+</li>
+<li>
+<p><strong><code>TracingConfig</code></strong> spans without an active parent are now root spans and
+count against your span quota; sampling is per trace (see "Performance
+spans" below).</p>
+</li>
+</ol>
 <hr>
 <h2 id="full-configuration">Full Configuration</h2>
 <p>ApiX supports declarative configuration with 8 optional config blocks:</p>
@@ -1779,7 +1812,7 @@ an error.</p>
 <footer>
   <span class="no-break">
     apix
-      5.3.0
+      6.0.0
   </span>
   
 </footer>
