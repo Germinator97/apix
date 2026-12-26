@@ -129,14 +129,14 @@ class CacheInterceptor extends Interceptor {
     return next == '?' || next == '|';
   }
 
-  /// Resolves a relative URL against the client's base URL.
+  /// Resolves a relative URL against the client's base URL, the way dio does
+  /// for a request — which is what the keys are made from. Joining the two by
+  /// hand gave `//users` for a base URL ending in `/`, and matched nothing.
   String _resolveUrl(String url) {
-    if (url.startsWith('http')) return url;
-    if (_dio != null) {
-      final baseUrl = _dio!.options.baseUrl;
-      return '$baseUrl$url';
-    }
-    return url;
+    if (url.startsWith('http') || _dio == null) return url;
+    final uri = RequestOptions(baseUrl: _dio!.options.baseUrl, path: url).uri;
+    final query = uri.hasQuery ? '?${uri.query}' : '';
+    return '${uri.scheme}://${uri.authority}${uri.path}$query';
   }
 
   /// Invalidates all cache entries matching a predicate.

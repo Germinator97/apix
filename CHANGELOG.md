@@ -74,6 +74,8 @@
   text, which can hold the data; `originalError` still has it.
 * With a `logHandler`, `LogLevel.trace` no longer prints headers and bodies on the
   side: the handler receives all of it, in the `LogEntry`.
+* `invalidateUrl` finds the entries of a client whose `baseUrl` ends with `/`; it
+  returned `false` and removed nothing.
 
 ### Docs
 
