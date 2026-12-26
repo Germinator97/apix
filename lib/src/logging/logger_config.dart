@@ -12,10 +12,10 @@ enum LogLevel {
   /// Log only errors.
   error,
 
-  /// Log errors and warnings.
+  /// The same as [error]: apix logs nothing at this level.
   warn,
 
-  /// Log errors, warnings, and info.
+  /// Log errors, requests and responses.
   info,
 
   /// Log everything including trace details.

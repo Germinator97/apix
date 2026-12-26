@@ -164,4 +164,22 @@ void main() {
       });
     }
   });
+
+  test('what each level logs, as the README lists it', () async {
+    const expected = {
+      LogLevel.none: 0,
+      LogLevel.error: 1,
+      LogLevel.warn: 1,
+      LogLevel.info: 2,
+      LogLevel.trace: 2,
+    };
+    for (final MapEntry(key: level, value: count) in expected.entries) {
+      final entries = <LogEntry>[];
+      final client = clientWith(
+          failing(), LoggerConfig(level: level, logHandler: entries.add));
+      await expectLater(
+          client.get<dynamic>('/x'), throwsA(isA<ApiException>()));
+      expect(entries, hasLength(count), reason: level.name);
+    }
+  });
 }

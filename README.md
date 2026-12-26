@@ -854,8 +854,8 @@ either config to get the address as it was sent.
 |-------|-------------|
 | `none` | No logs |
 | `error` | Errors only |
-| `warn` | Warnings + errors |
-| `info` | Info + warnings + errors |
+| `warn` | Same as `error`: apix logs nothing at this level |
+| `info` | Requests, responses and errors |
 | `trace` | Everything (debug) |
 
 A body is printed in at most `maxBodyLength` characters and never rendered
