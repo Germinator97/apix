@@ -235,8 +235,16 @@ class ErrorTrackingInterceptor extends Interceptor {
   /// Configuration for error capturing.
   final ErrorTrackingConfig config;
 
+  /// Body key holding the application-level error code, so the tracker receives
+  /// the same [ApiException.code] as the caller.
+  ///
+  /// `ApiClientFactory` threads `errorCodeKey` in, as it does for
+  /// [ErrorMapperInterceptor].
+  final String errorCodeKey;
+
   ErrorTrackingInterceptor({
     ErrorTrackingConfig? config,
+    this.errorCodeKey = ErrorMapperInterceptor.defaultErrorCodeKey,
   }) : config = config ?? const ErrorTrackingConfig();
 
   @override
@@ -375,7 +383,8 @@ class ErrorTrackingInterceptor extends Interceptor {
     // `mapDioException` is a pure static; the original DioException stays
     // reachable through `ApiException.originalError`.
     guardAsyncObserver(() => config.onError!(
-          ErrorMapperInterceptor.mapDioException(err),
+          ErrorMapperInterceptor.mapDioException(err,
+              errorCodeKey: errorCodeKey),
           stackTrace: err.stackTrace,
           extra: _buildErrorContext(options, err.response),
           tags: _buildTags(options, err.response?.statusCode),

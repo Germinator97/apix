@@ -64,6 +64,8 @@
   failed to encode as JSON.
 * A cancelled request is no longer sent to the error tracker. It is still
   logged.
+* With a custom `errorCodeKey`, the error tracker receives the same
+  `ApiException.code` as the caller.
 
 ## 6.0.0
 

@@ -237,6 +237,7 @@ class ApiClientFactory {
           redactedHeaders: _withCredentialHeaders(
               errorTrackingConfig.redactedHeaders, authConfig),
         ),
+        errorCodeKey: config.errorCodeKey,
       ));
     }
 
