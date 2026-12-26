@@ -157,7 +157,11 @@ class AuthConfig {
   /// signed in, while it was in flight. The waiting requests then fail with an
   /// `AuthException`, and [onAuthFailure] is not called either.
   ///
-  /// Only used when [refreshEndpoint] is provided.
+  /// Only used when [refreshEndpoint] is provided — and needed there unless
+  /// something else stores the new tokens, a cookie jar or an interceptor of
+  /// your own. When nothing does, the refresh succeeds and changes nothing: the
+  /// request is replayed with the old token, its `401` reaches the caller, and
+  /// [onAuthFailure] is not called.
   final OnTokenRefreshedCallback? onTokenRefreshed;
 
   /// Callback invoked when a token refresh ends the session.
