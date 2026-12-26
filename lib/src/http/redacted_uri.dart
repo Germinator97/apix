@@ -79,3 +79,14 @@ String redactPath(String path) {
   final query = path.indexOf('?');
   return query < 0 ? path : '${path.substring(0, query)}?$redactedValue';
 }
+
+/// [text] with every `http(s)` URL in it rendered by [redactQueryValues].
+///
+/// For error messages: dart:io ends the text of an `HttpException` with
+/// `uri = <the whole address>`, query included.
+String redactUrlsIn(String text) => text.replaceAllMapped(
+      _urlInText,
+      (match) => redactPath(match[0]!),
+    );
+
+final RegExp _urlInText = RegExp(r'https?://\S+', caseSensitive: false);

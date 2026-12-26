@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'observer_guard.dart';
 import '../http/body_size.dart';
 import '../http/observation_marker.dart';
+import '../http/redacted_uri.dart';
 
 /// Request metrics data.
 class RequestMetrics {
@@ -209,6 +210,14 @@ class MetricsConfig {
   /// [RequestMetrics.responseSize].
   final bool trackResponseSize;
 
+  /// Whether query-parameter **values** and `user:password@` are replaced by
+  /// `[REDACTED]` in the URL, the path and the error of every metric and
+  /// breadcrumb. Names are kept.
+  ///
+  /// **Defaults to `true` since 6.1**: these are usually relayed to a third
+  /// party, and carried the whole address. Set to `false` to get it back.
+  final bool redactUrls;
+
   /// Custom request ID generator.
   final String Function()? requestIdGenerator;
 
@@ -218,11 +227,24 @@ class MetricsConfig {
     this.onBreadcrumb,
     this.trackRequestSize = false,
     this.trackResponseSize = false,
+    this.redactUrls = true,
     this.requestIdGenerator,
   });
 
   /// Creates a disabled config.
   factory MetricsConfig.disabled() => const MetricsConfig(enabled: false);
+
+  /// Renders [uri] as it should appear in a metric.
+  String renderUrl(Uri uri) =>
+      redactUrls ? redactQueryValues(uri) : uri.toString();
+
+  /// Renders [path], a `RequestOptions.path`, which may hold a query or be a
+  /// whole URL.
+  String renderPath(String path) => redactUrls ? redactPath(path) : path;
+
+  /// Renders the message of an error, which may quote the address.
+  String renderError(String message) =>
+      redactUrls ? redactUrlsIn(message) : message;
 }
 
 /// Interceptor that tracks request metrics and breadcrumbs.
@@ -314,11 +336,11 @@ class MetricsInterceptor extends Interceptor {
 
       _emitBreadcrumb(
         type: BreadcrumbType.request,
-        message: '→ ${options.method} ${options.path}',
+        message: '→ ${options.method} ${config.renderPath(options.path)}',
         data: {
           'method': options.method,
-          'url': options.uri.toString(),
-          'path': options.path,
+          'url': config.renderUrl(options.uri),
+          'path': config.renderPath(options.path),
         },
       );
     }
@@ -349,10 +371,10 @@ class MetricsInterceptor extends Interceptor {
         _emitBreadcrumb(
           type: BreadcrumbType.response,
           message:
-              '← ${response.requestOptions.method} ${response.requestOptions.path} [${response.statusCode}]',
+              '← ${response.requestOptions.method} ${config.renderPath(response.requestOptions.path)} [${response.statusCode}]',
           data: {
             'method': response.requestOptions.method,
-            'url': response.requestOptions.uri.toString(),
+            'url': config.renderUrl(response.requestOptions.uri),
             'status_code': response.statusCode,
             if (metrics != null) 'duration_ms': metrics.durationMs,
           },
@@ -378,12 +400,13 @@ class MetricsInterceptor extends Interceptor {
 
     if (config.enabled) {
       final requestId = err.requestOptions.extra['_metrics_request_id'];
+      final error = err.message ?? err.error?.toString();
       if (requestId != null) {
         final metrics = _completeMetrics(
           requestId: requestId as String,
           statusCode: err.response?.statusCode,
           success: false,
-          error: err.message ?? err.error?.toString(),
+          error: error == null ? null : config.renderError(error),
           errorType: err.type.name,
           requestSize: _getRequestSize(err.requestOptions),
           responseSize:
@@ -397,14 +420,14 @@ class MetricsInterceptor extends Interceptor {
         _emitBreadcrumb(
           type: BreadcrumbType.error,
           message:
-              '✖ ${err.requestOptions.method} ${err.requestOptions.path} [${err.type.name}]',
+              '✖ ${err.requestOptions.method} ${config.renderPath(err.requestOptions.path)} [${err.type.name}]',
           data: {
             'method': err.requestOptions.method,
-            'url': err.requestOptions.uri.toString(),
+            'url': config.renderUrl(err.requestOptions.uri),
             'error_type': err.type.name,
             if (err.response?.statusCode != null)
               'status_code': err.response!.statusCode,
-            if (err.message != null) 'error': err.message,
+            if (err.message != null) 'error': config.renderError(err.message!),
             if (metrics != null) 'duration_ms': metrics.durationMs,
           },
         );
@@ -434,8 +457,8 @@ class MetricsInterceptor extends Interceptor {
     return RequestMetrics(
       requestId: requestId,
       method: options.method,
-      url: options.uri.toString(),
-      path: options.path,
+      url: config.renderUrl(options.uri),
+      path: config.renderPath(options.path),
       startTime: now,
       requestSize: _getRequestSize(options),
     );

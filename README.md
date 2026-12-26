@@ -828,6 +828,10 @@ are redacted, here and in the error tracker, and so are the headers your
 own replaces the default list, not the `AuthConfig` ones; an empty list turns
 redaction off.
 
+Query-parameter **values** are replaced by `[REDACTED]` in the logged address,
+and in what `MetricsConfig` reports; the names stay. Set `redactUrls: false` on
+either config to get the address as it was sent.
+
 | Level | Description |
 |-------|-------------|
 | `none` | No logs |

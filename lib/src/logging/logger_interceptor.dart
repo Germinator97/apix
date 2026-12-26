@@ -74,7 +74,7 @@ class LoggerInterceptor extends Interceptor {
       level: LogLevel.info,
       message: '→ Request',
       method: options.method,
-      url: options.uri.toString(),
+      url: config.renderUrl(options.uri),
       headers: config.logRequestHeaders
           ? config.redactHeaders(Map<String, dynamic>.from(options.headers))
           : null,
@@ -97,7 +97,7 @@ class LoggerInterceptor extends Interceptor {
       level: LogLevel.info,
       message: '← Response',
       method: options.method,
-      url: options.uri.toString(),
+      url: config.renderUrl(options.uri),
       statusCode: response.statusCode,
       durationMs: durationMs,
       headers: config.logResponseHeaders
@@ -118,16 +118,17 @@ class LoggerInterceptor extends Interceptor {
   void _logError(DioException err) {
     final options = err.requestOptions;
     final durationMs = options.durationMs;
+    final error = err.message ?? err.error?.toString();
 
     final entry = LogEntry(
       timestamp: DateTime.now(),
       level: LogLevel.error,
       message: '✖ Error',
       method: options.method,
-      url: options.uri.toString(),
+      url: config.renderUrl(options.uri),
       statusCode: err.response?.statusCode,
       durationMs: durationMs,
-      error: err.message ?? err.error?.toString(),
+      error: error == null ? null : config.renderError(error),
       // Behind `logResponseBody`, like the success path — this line used to
       // carry the body unconditionally. An error body is still a response
       // body: it holds whatever the endpoint chose to return about the user
@@ -227,7 +228,7 @@ class LoggerInterceptor extends Interceptor {
     print('  Type: ${err.type.name}');
     if (err.message != null) {
       // ignore: avoid_print
-      print('  Message: ${err.message}');
+      print('  Message: ${config.renderError(err.message!)}');
     }
     // Same guard as `_printResponseDetails`, which had it and this one did not.
     if (config.logResponseBody && err.response?.data != null) {

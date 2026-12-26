@@ -3,6 +3,7 @@
 ### Added
 
 * `ErrorTrackingConfig.copyWith`.
+* `LoggerConfig.redactUrls` and `MetricsConfig.redactUrls`, `true` by default.
 
 ### Fixed
 
@@ -29,6 +30,9 @@
 * A failed request whose query holds a value that is not UTF-8 (`?q=%E9`) reaches
   the error tracker; the event was lost.
 * `user:password@` in a URL is redacted before it reaches the error tracker.
+* Query values are redacted in the log and the metrics (`url`, `path`, `error`),
+  as they were in the error tracker. `redactUrls: false` on `LoggerConfig` or
+  `MetricsConfig` restores the raw address.
 
 ## 6.0.0
 

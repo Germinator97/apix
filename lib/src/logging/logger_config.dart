@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../http/body_preview.dart';
 import '../http/redacted_headers.dart';
+import '../http/redacted_uri.dart';
 
 /// Log level for filtering log output.
 enum LogLevel {
@@ -165,6 +166,16 @@ class LoggerConfig {
   /// nothing, those included.
   final List<String> redactedHeaders;
 
+  /// Whether query-parameter **values** and `user:password@` are replaced by
+  /// `[REDACTED]` in [LogEntry.url] and [LogEntry.error]. Names are kept.
+  ///
+  /// **Defaults to `true` since 6.1.** The whole address used to be logged, so
+  /// a token or an e-mail in the query ended up in logcat — under
+  /// [LoggerConfig.minimal] too, for every failed request.
+  ///
+  /// Set to `false` to log the address as it was sent.
+  final bool redactUrls;
+
   /// Custom log handler. If null, uses default print-based logging.
   final LogHandler? logHandler;
 
@@ -181,6 +192,7 @@ class LoggerConfig {
     this.logErrors = true,
     this.maxBodyLength = 1024,
     this.redactedHeaders = defaultRedactedHeaders,
+    this.redactUrls = true,
     this.logHandler,
     this.includeTimestamp = false,
   });
@@ -212,6 +224,14 @@ class LoggerConfig {
     if (!enabled) return false;
     return logLevel.index <= level.index && logLevel != LogLevel.none;
   }
+
+  /// Renders [uri] as it should appear in a log.
+  String renderUrl(Uri uri) =>
+      redactUrls ? redactQueryValues(uri) : uri.toString();
+
+  /// Renders the message of an error, which may quote the address.
+  String renderError(String message) =>
+      redactUrls ? redactUrlsIn(message) : message;
 
   /// Redacts sensitive headers from a headers map.
   Map<String, dynamic> redactHeaders(Map<String, dynamic> headers) {
@@ -249,6 +269,7 @@ class LoggerConfig {
     bool? logErrors,
     int? maxBodyLength,
     List<String>? redactedHeaders,
+    bool? redactUrls,
     LogHandler? logHandler,
     bool? includeTimestamp,
   }) {
@@ -262,6 +283,7 @@ class LoggerConfig {
       logErrors: logErrors ?? this.logErrors,
       maxBodyLength: maxBodyLength ?? this.maxBodyLength,
       redactedHeaders: redactedHeaders ?? this.redactedHeaders,
+      redactUrls: redactUrls ?? this.redactUrls,
       logHandler: logHandler ?? this.logHandler,
       includeTimestamp: includeTimestamp ?? this.includeTimestamp,
     );
