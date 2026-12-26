@@ -135,6 +135,11 @@ class AuthConfig {
   /// The developer is responsible for parsing the response and calling
   /// [TokenProvider.saveTokens] with the new tokens.
   ///
+  /// Not called when [TokenProvider.getRefreshToken] no longer returns the
+  /// token the refresh was sent with — the user signed out, or someone else
+  /// signed in, while it was in flight. The waiting requests then fail with an
+  /// `AuthException`, and [onAuthFailure] is not called either.
+  ///
   /// Only used when [refreshEndpoint] is provided.
   final OnTokenRefreshedCallback? onTokenRefreshed;
 

@@ -33,6 +33,9 @@
 * Query values are redacted in the log and the metrics (`url`, `path`, `error`),
   as they were in the error tracker. `redactUrls: false` on `LoggerConfig` or
   `MetricsConfig` restores the raw address.
+* Signing out — or in as someone else — while a token refresh is in flight is no
+  longer undone by its answer: the new tokens are not saved, the waiting requests
+  fail with an `AuthException`, and `onAuthFailure` is not called.
 
 ## 6.0.0
 

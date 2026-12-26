@@ -214,6 +214,20 @@ class AuthInterceptor extends Interceptor {
               ),
             );
             return;
+          case _RefreshAbandoned():
+            // The session this request belongs to is over; the one that may
+            // have replaced it has nothing to do with it.
+            const ended = AuthException('Session changed during token refresh');
+            handler.next(
+              DioException(
+                requestOptions: err.requestOptions,
+                response: err.response,
+                message: ended.message,
+                error: ended,
+                type: DioExceptionType.unknown,
+              ),
+            );
+            return;
           case _RefreshAuthFailure(error: final cause):
             // Surface a typed TokenProviderException directly when present;
             // otherwise fall back to AuthException (preserves the 1.x/2.x
@@ -338,6 +352,12 @@ class AuthInterceptor extends Interceptor {
         return outcome;
       }
 
+      if (e is _SessionChanged) {
+        const outcome = _RefreshAbandoned();
+        _refreshCompleter!.complete(outcome);
+        return outcome;
+      }
+
       await _notifyAuthFailure(e);
       final outcome = _RefreshAuthFailure(e);
       _refreshCompleter!.complete(outcome);
@@ -397,14 +417,31 @@ class AuthInterceptor extends Interceptor {
       return false;
     }
 
-    final response = await dio.post<dynamic>(
-      config.refreshEndpoint!,
-      data: {config.refreshTokenBodyKey: refreshToken},
-      options: Options(
-        headers: config.refreshHeaders,
-        extra: {isRefreshRequestKey: true},
-      ),
-    );
+    final Response<dynamic> response;
+    try {
+      response = await dio.post<dynamic>(
+        config.refreshEndpoint!,
+        data: {config.refreshTokenBodyKey: refreshToken},
+        options: Options(
+          headers: config.refreshHeaders,
+          extra: {isRefreshRequestKey: true},
+        ),
+      );
+    } catch (e) {
+      // Refused, but for a session that is no longer the current one:
+      // `onAuthFailure` would sign out whoever has signed in since.
+      if (_classifyAsNetwork(e) == null &&
+          await _sessionChangedSince(refreshToken)) {
+        throw const _SessionChanged();
+      }
+      rethrow;
+    }
+
+    // Signed out while the refresh was in flight: saving what it brought back
+    // would reopen the session the user has just closed.
+    if (await _sessionChangedSince(refreshToken)) {
+      throw const _SessionChanged();
+    }
 
     if (config.onTokenRefreshed != null) {
       try {
@@ -420,6 +457,19 @@ class AuthInterceptor extends Interceptor {
     }
 
     return true;
+  }
+
+  /// Whether the store no longer holds [refreshToken], the one a refresh was
+  /// sent with: cleared by a sign-out, or replaced by another sign-in.
+  ///
+  /// False when the store cannot be read: nothing says the session changed,
+  /// and what comes next is what reports a store that is failing.
+  Future<bool> _sessionChangedSince(String refreshToken) async {
+    try {
+      return await config.tokenProvider.getRefreshToken() != refreshToken;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// How long `_notifyAuthFailure` waits for the consumer's callback.
@@ -528,6 +578,17 @@ class _RefreshSuccess extends _RefreshOutcome {
 class _RefreshAuthFailure extends _RefreshOutcome {
   final Object? error;
   const _RefreshAuthFailure(this.error);
+}
+
+/// The session changed hands while the refresh was in flight, so its result
+/// belongs to nobody: not saved, and not reported as a failure.
+class _RefreshAbandoned extends _RefreshOutcome {
+  const _RefreshAbandoned();
+}
+
+/// Raised inside a refresh to end it as [_RefreshAbandoned].
+class _SessionChanged implements Exception {
+  const _SessionChanged();
 }
 
 class _RefreshNetworkFailure extends _RefreshOutcome {
