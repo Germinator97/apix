@@ -4,6 +4,9 @@
 
 * `ErrorTrackingConfig.copyWith`.
 * `LoggerConfig.redactUrls` and `MetricsConfig.redactUrls`, `true` by default.
+* `RetryConfig.retryOnConnectionError` (off by default): a `GET` or `HEAD` whose
+  connection failed or dropped before a response is retried. Not timeouts, not
+  TLS failures.
 
 ### Fixed
 

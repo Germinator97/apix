@@ -98,6 +98,21 @@ class RetryConfig {
   /// it exactly matters more than spreading load.
   final double jitter;
 
+  /// Whether a `GET` or a `HEAD` that got **no response** because the
+  /// connection failed or dropped is retried too.
+  ///
+  /// Defaults to `false`: a request without a response is not retried, since it
+  /// may have reached the server. That is a reason not to repeat a write; for a
+  /// read it costs a request, and a connection the server closed while it was
+  /// idle — the first request after a pause — is the commonest failure there
+  /// is on a phone.
+  ///
+  /// Applies to `GET` and `HEAD` only, whatever [retryableMethods] adds, and
+  /// not when it leaves them out. Timeouts are not covered (the caller has
+  /// already waited once), nor certificate and TLS failures (they would fail
+  /// again).
+  final bool retryOnConnectionError;
+
   /// Creates a [RetryConfig] with the given parameters.
   const RetryConfig({
     this.maxAttempts = 3,
@@ -115,6 +130,7 @@ class RetryConfig {
       'PUT',
       'DELETE',
     },
+    this.retryOnConnectionError = false,
   }) : assert(
           jitter >= 0.0 && jitter <= 1.0,
           'jitter must be within [0.0, 1.0]',
@@ -174,6 +190,7 @@ class RetryConfig {
     bool? respectRetryAfter,
     double? jitter,
     Set<String>? retryableMethods,
+    bool? retryOnConnectionError,
   }) {
     return RetryConfig(
       maxAttempts: maxAttempts ?? this.maxAttempts,
@@ -184,6 +201,8 @@ class RetryConfig {
       respectRetryAfter: respectRetryAfter ?? this.respectRetryAfter,
       jitter: jitter ?? this.jitter,
       retryableMethods: retryableMethods ?? this.retryableMethods,
+      retryOnConnectionError:
+          retryOnConnectionError ?? this.retryOnConnectionError,
     );
   }
 
@@ -194,7 +213,8 @@ class RetryConfig {
         'baseDelayMs: $baseDelayMs, '
         'multiplier: $multiplier, '
         'jitter: $jitter, '
-        'retryableMethods: $retryableMethods)';
+        'retryableMethods: $retryableMethods, '
+        'retryOnConnectionError: $retryOnConnectionError)';
   }
 
   @override
@@ -208,6 +228,7 @@ class RetryConfig {
           maxDelayMs == other.maxDelayMs &&
           respectRetryAfter == other.respectRetryAfter &&
           jitter == other.jitter &&
+          retryOnConnectionError == other.retryOnConnectionError &&
           _listEquals(retryStatusCodes, other.retryStatusCodes) &&
           _setEquals(retryableMethods, other.retryableMethods);
 
@@ -232,6 +253,7 @@ class RetryConfig {
       maxDelayMs.hashCode ^
       respectRetryAfter.hashCode ^
       jitter.hashCode ^
+      retryOnConnectionError.hashCode ^
       // Hashed by content, and order-dependently, because `==` compares these
       // element by element. `retryStatusCodes.hashCode` is the *identity* hash
       // of the list, so two configs that compared equal had different hash

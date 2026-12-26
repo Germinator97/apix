@@ -3,6 +3,7 @@ import 'dart:math' show Random;
 import 'package:dio/dio.dart';
 
 import '../http/retry_after.dart';
+import '../http/transport_failure.dart';
 import 'retry_config.dart';
 
 /// Key used to mark a request as non-retryable.
@@ -12,7 +13,8 @@ const String noRetryKey = 'x-no-retry';
 /// [RetryConfig.retryableMethods] (e.g. an idempotency-key-protected POST).
 ///
 /// Overrides the method guard only. It never overrides the no-response
-/// (network) guard, the status-code guard, or [RetryConfig.maxAttempts], and
+/// (network) guard — `RetryConfig.retryOnConnectionError` stays limited to
+/// `GET` and `HEAD` —, the status-code guard, or [RetryConfig.maxAttempts], and
 /// [noRetryKey] still takes precedence over it.
 const String forceRetryKey = 'x-force-retry';
 
@@ -74,9 +76,13 @@ class RetryInterceptor extends Interceptor {
       }
 
       // Check if we should retry based on status code.
-      // A null status code means no response was received (network error);
-      // such requests are never retried, as they may have reached the server.
-      if (statusCode == null || !config.shouldRetry(statusCode)) {
+      // A null status code means no response was received (network error): the
+      // request may have reached the server, so it is only repeated when that
+      // is harmless and asked for — see [RetryConfig.retryOnConnectionError].
+      final isRetryable = statusCode == null
+          ? _isRepeatableConnectionFailure(err)
+          : config.shouldRetry(statusCode);
+      if (!isRetryable) {
         handler.next(err);
         return;
       }
@@ -156,6 +162,22 @@ class RetryInterceptor extends Interceptor {
         ),
       );
     }
+  }
+
+  /// Whether [err] is a read whose connection failed, under a config that
+  /// repeats those.
+  ///
+  /// A connection dropped once the request was sent reaches here as `unknown`
+  /// around the dart:io exception: dio only names the failures of opening it.
+  /// TLS failures are neither type.
+  bool _isRepeatableConnectionFailure(DioException err) {
+    if (!config.retryOnConnectionError) return false;
+    final method = err.requestOptions.method.toUpperCase();
+    if (method != 'GET' && method != 'HEAD') return false;
+    if (!config.shouldRetryMethod(method)) return false;
+    return err.type == DioExceptionType.connectionError ||
+        (err.type == DioExceptionType.unknown &&
+            isDroppedConnection(err.error));
   }
 
   /// Resolves the wait duration before the next retry.

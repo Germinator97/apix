@@ -454,6 +454,8 @@ final order = await client.post<Map<String, dynamic>>(
 
 **Method-aware retry (idempotency)**: retry only replays requests whose method is in `retryableMethods`, which defaults to the **idempotent** methods per RFC 7231 §4.2.2 (`GET, HEAD, OPTIONS, TRACE, PUT, DELETE`). **`POST` and `PATCH` are excluded by default** — replaying them after a `5xx` that the server may already have committed (e.g. a gateway `502`/`504`) would duplicate the side effect (the same order placed twice). To retry a non-idempotent request that is provably safe to replay, opt in per request with `forceRetryKey` (or `RequestOptions.forceRetry()`); it overrides the method guard only.
 
+**No response (off by default)**: a request that got no response is not retried, since it may have reached the server. For reads that reason does not hold: `retryOnConnectionError: true` also retries a `GET` or a `HEAD` whose connection failed or dropped — typically the first request after a pause, on a connection the server had closed. Never a write, not even with `forceRetryKey`; not a timeout; not a TLS failure.
+
 **Jitter (on by default)**: a purely deterministic backoff makes every client
 that failed during the same outage second retry at exactly the same instants, so
 a server coming back up meets a synchronised spike. `jitter` spreads each delay

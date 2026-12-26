@@ -18,7 +18,11 @@ bool isTransportFailure(ApiException failure) {
   if (failure is NetworkException) return true;
   if (failure.statusCode != null) return false;
   final cause = failure.originalError;
-  return cause is io.SocketException ||
-      cause is io.HttpException ||
-      cause is io.TlsException;
+  return isDroppedConnection(cause) || cause is io.TlsException;
 }
+
+/// Whether [cause] is dart:io's word for a connection that failed or dropped.
+///
+/// TLS failures are not: the connection was made, and refused.
+bool isDroppedConnection(Object? cause) =>
+    cause is io.SocketException || cause is io.HttpException;
