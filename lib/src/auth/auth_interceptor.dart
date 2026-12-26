@@ -6,6 +6,7 @@ import '../errors/api_exception.dart';
 import '../errors/error_mapper_interceptor.dart';
 import '../errors/http_exception.dart';
 import '../errors/network_exception.dart';
+import '../http/transport_failure.dart';
 import 'auth_config.dart';
 import 'token_provider.dart';
 import 'token_provider_exception.dart';
@@ -400,7 +401,11 @@ class AuthInterceptor extends Interceptor {
     // A refused certificate is a NetworkException too, and is no blip.
     final isBadCertificate =
         error is DioException && error.type == DioExceptionType.badCertificate;
-    return failure is NetworkException && !isBadCertificate ? failure : null;
+    if (failure is NetworkException) return isBadCertificate ? null : failure;
+
+    // dio only names the failures of *opening* a connection. One that drops
+    // once the request is on the wire comes untyped, around the dart:io error.
+    return isDroppedConnection(failure.originalError) ? failure : null;
   }
 
   /// Whether [body] is the error by which an OAuth 2 server says the refresh

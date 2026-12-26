@@ -1,3 +1,5 @@
+import 'dart:io' as io;
+
 import 'package:apix/apix.dart';
 import 'package:apix/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,6 +113,28 @@ void main() {
           expect(r.errors, everyElement(isA<AuthException>()));
         });
       }
+    });
+  }
+
+  for (final flow in flows) {
+    test('$flow: a connection dropped mid-refresh keeps the session', () async {
+      for (final dropped in [
+        const io.SocketException('Connection reset by peer'),
+        const io.HttpException('Connection closed before full header'),
+      ]) {
+        final r = await refreshAnswering(() => throw dropped, flow);
+
+        expect(r.ended, isEmpty);
+        expect(r.tokens.accessToken, 'old');
+        expect(r.errors.single, isNot(isA<AuthException>()));
+      }
+    });
+
+    test('$flow: a TLS failure still ends it', () async {
+      final r = await refreshAnswering(
+          () => throw const io.HandshakeException('refused'), flow);
+
+      expect(r.ended, hasLength(1));
     });
   }
 
