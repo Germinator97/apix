@@ -81,11 +81,18 @@ class ApiClient {
   /// The `ErrorMapperInterceptor` maps Dio errors into [ApiException] subtypes
   /// but stores them in `DioException.error`. This helper extracts and rethrows
   /// the typed exception so callers can use `on ClientException catch` directly.
+  ///
+  /// Rethrown with the trace dio took when the request was sent: a plain
+  /// `throw` started a new one here, so every API failure of an app was
+  /// reported from this same line.
   Future<T> _execute<T>(Future<T> Function() dioCall) async {
     try {
       return await dioCall();
     } on DioException catch (e) {
-      if (e.error is ApiException) throw e.error!;
+      final typed = e.error;
+      if (typed is ApiException) {
+        Error.throwWithStackTrace(typed, typed.stackTrace ?? e.stackTrace);
+      }
       rethrow;
     }
   }

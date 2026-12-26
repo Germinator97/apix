@@ -52,6 +52,8 @@
   `onRefresh`, let the `DioException` out: `false` still ends the session.
 * A connection that drops while the refresh request is on the wire no longer signs
   the user out; only one that failed to open was treated as an outage.
+* An `ApiException` is thrown with the stack trace of the request; they all
+  started at the same line of `ApiClient`.
 
 ## 6.0.0
 
