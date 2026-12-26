@@ -11,7 +11,7 @@ import 'audit_harness.dart';
 /// request than the one that failed.
 void main() {
   group('B5 — a broken session reaches every observer', () {
-    /// Wires a client whose refresh endpoint always rejects, and collects what
+    /// Wires a client whose refresh token is always rejected, and collects what
     /// each observer saw.
     ({
       ApiClient client,
@@ -21,7 +21,7 @@ void main() {
     }) brokenSession() {
       final adapter = ScriptedAdapter((options, i) {
         if (options.path.contains('refresh')) {
-          return jsonResponse({'message': 'invalid refresh token'}, 400);
+          return jsonResponse({'error': 'invalid_grant'}, 400);
         }
         return jsonResponse({'message': 'expired'}, 401);
       });
