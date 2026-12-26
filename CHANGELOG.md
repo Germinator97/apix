@@ -68,6 +68,8 @@
   `ApiException.code` as the caller.
 * Cancelling a request that is waiting to be retried ends it at once, instead of
   at the end of the backoff.
+* `ParsingException.message` names the type of the error and no longer quotes its
+  text, which can hold the data; `originalError` still has it.
 
 ## 6.0.0
 

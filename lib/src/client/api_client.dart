@@ -123,8 +123,11 @@ class ApiClient {
     } on ApiException {
       rethrow;
     } catch (e, st) {
+      // The type of the error, not its text: a `FormatException` quotes the
+      // value it could not read, and this message ends up in logs and reports.
       throw ParsingException(
-        message: 'Failed to parse response body: $e',
+        message: 'Failed to parse response body: ${e.runtimeType} '
+            '(see originalError)',
         statusCode: response.statusCode,
         originalError: e,
         stackTrace: st,
