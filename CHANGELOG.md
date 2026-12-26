@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Added
+
+* `ErrorTrackingConfig.copyWith`.
+
 ### Fixed
 
 * The cache fallback of `networkFirst` and `httpCacheAware` answers only when no
@@ -16,6 +20,10 @@
   `401`: the callback receives the error.
 * A `401` that arrives once the token has already been renewed replays the
   request with the new token instead of refreshing a second time.
+* `AuthConfig.headerName` and the names in `refreshHeaders` are redacted in the
+  log and the error tracker, whatever their `redactedHeaders`; the default list
+  gains `Proxy-Authorization` and `X-Api-Key`. An empty list still redacts
+  nothing.
 
 ## 6.0.0
 

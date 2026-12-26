@@ -5,6 +5,7 @@ import '../errors/error_mapper_interceptor.dart';
 import '../errors/http_exception.dart';
 import '../http/body_preview.dart';
 import '../http/observation_marker.dart';
+import '../http/redacted_headers.dart';
 import '../http/redacted_uri.dart';
 import 'observer_guard.dart';
 
@@ -104,7 +105,13 @@ class ErrorTrackingConfig {
   /// request side.
   final bool captureResponseBody;
 
-  /// Headers to redact from error context.
+  /// Headers whose value is replaced by `[REDACTED]`, whatever their case.
+  ///
+  /// Defaults to `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`
+  /// and `X-Api-Key`; a list given here replaces that one. `ApiClientFactory`
+  /// adds the headers it is told carry a credential — `AuthConfig.headerName`
+  /// and the names in `AuthConfig.refreshHeaders`. An empty list redacts
+  /// nothing, those included.
   final List<String> redactedHeaders;
 
   /// Whether query-parameter **values** are replaced before a URL leaves for
@@ -135,7 +142,7 @@ class ErrorTrackingConfig {
     this.captureStatusCodes = const {500, 501, 502, 503, 504},
     this.captureRequestBody = false,
     this.captureResponseBody = false,
-    this.redactedHeaders = const ['Authorization', 'Cookie', 'Set-Cookie'],
+    this.redactedHeaders = defaultRedactedHeaders,
     this.redactUrls = true,
     this.maxBodyLength = 1024,
   });
@@ -167,6 +174,35 @@ class ErrorTrackingConfig {
   /// into text beyond what the cut keeps. Here it matters most for uploads —
   /// `captureRequestBody` renders the body of every request breadcrumb.
   String truncateBody(dynamic body) => previewBody(body, maxBodyLength);
+
+  /// Creates a copy with updated values.
+  ///
+  /// A `null` argument keeps the current value; it cannot clear one.
+  ErrorTrackingConfig copyWith({
+    bool? enabled,
+    String? environment,
+    CaptureException? onError,
+    AddBreadcrumb? onBreadcrumb,
+    Set<int>? captureStatusCodes,
+    bool? captureRequestBody,
+    bool? captureResponseBody,
+    List<String>? redactedHeaders,
+    bool? redactUrls,
+    int? maxBodyLength,
+  }) {
+    return ErrorTrackingConfig(
+      enabled: enabled ?? this.enabled,
+      environment: environment ?? this.environment,
+      onError: onError ?? this.onError,
+      onBreadcrumb: onBreadcrumb ?? this.onBreadcrumb,
+      captureStatusCodes: captureStatusCodes ?? this.captureStatusCodes,
+      captureRequestBody: captureRequestBody ?? this.captureRequestBody,
+      captureResponseBody: captureResponseBody ?? this.captureResponseBody,
+      redactedHeaders: redactedHeaders ?? this.redactedHeaders,
+      redactUrls: redactUrls ?? this.redactUrls,
+      maxBodyLength: maxBodyLength ?? this.maxBodyLength,
+    );
+  }
 }
 
 /// Interceptor that captures API errors to error tracking services.

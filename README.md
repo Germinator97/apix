@@ -127,10 +127,7 @@ final client = ApiClientFactory.create(
   ),
   
   // 📊 Configurable logging
-  loggerConfig: const LoggerConfig(
-    level: LogLevel.info,
-    redactedHeaders: ['Authorization'],
-  ),
+  loggerConfig: const LoggerConfig(level: LogLevel.info),
   
   // 🐛 Error tracking (SentrySetup helper, Firebase Crashlytics)
   errorTrackingConfig: ErrorTrackingConfig(
@@ -821,12 +818,15 @@ tracker event, not two.
 ```dart
 final client = ApiClientFactory.create(
   baseUrl: 'https://api.example.com',
-  loggerConfig: const LoggerConfig(
-    level: LogLevel.info,
-    redactedHeaders: ['Authorization', 'Cookie'],
-  ),
+  loggerConfig: const LoggerConfig(level: LogLevel.info),
 );
 ```
+
+`Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and `X-Api-Key`
+are redacted, here and in the error tracker, and so are the headers your
+`AuthConfig` names (`headerName`, `refreshHeaders`). A `redactedHeaders` of your
+own replaces the default list, not the `AuthConfig` ones; an empty list turns
+redaction off.
 
 | Level | Description |
 |-------|-------------|
@@ -918,7 +918,7 @@ final client = ApiClientFactory.create(
 | `captureStatusCodes` | HTTP status codes to capture (default: 5xx) |
 | `captureRequestBody` | Include request body (default: **false**) |
 | `captureResponseBody` | Include response body (default: **false** since 5.0) |
-| `redactedHeaders` | Headers to redact (Authorization, Cookie...) |
+| `redactedHeaders` | Headers to redact; same default as the logger's |
 | `redactUrls` | Replace query-parameter **values** before a URL is sent (default: `true`) |
 
 > Both bodies are withheld until you ask. `captureResponseBody` used to default

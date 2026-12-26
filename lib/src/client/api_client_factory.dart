@@ -222,13 +222,22 @@ class ApiClientFactory {
 
     // Add logger interceptor if configured
     if (loggerConfig != null) {
-      dio.interceptors.add(LoggerInterceptor(config: loggerConfig));
+      dio.interceptors.add(LoggerInterceptor(
+        config: loggerConfig.copyWith(
+          redactedHeaders:
+              _withCredentialHeaders(loggerConfig.redactedHeaders, authConfig),
+        ),
+      ));
     }
 
     // Add error tracking interceptor if configured
     if (errorTrackingConfig != null) {
-      dio.interceptors
-          .add(ErrorTrackingInterceptor(config: errorTrackingConfig));
+      dio.interceptors.add(ErrorTrackingInterceptor(
+        config: errorTrackingConfig.copyWith(
+          redactedHeaders: _withCredentialHeaders(
+              errorTrackingConfig.redactedHeaders, authConfig),
+        ),
+      ));
     }
 
     // Add metrics interceptor if configured
@@ -252,4 +261,19 @@ class ApiClientFactory {
 
     return ApiClient(dio, config);
   }
+
+  /// [redacted] plus the headers [auth] says carry a credential.
+  ///
+  /// An app that sends its token as `X-Session` has already named that header
+  /// to apix, in [AuthConfig.headerName]. Expecting it to be named again in
+  /// each observer is how it ended up in clear in both.
+  ///
+  /// An empty list is left empty: it is the one way to say "redact nothing".
+  static List<String> _withCredentialHeaders(
+    List<String> redacted,
+    AuthConfig? auth,
+  ) =>
+      auth == null || redacted.isEmpty
+          ? redacted
+          : [...redacted, auth.headerName, ...?auth.refreshHeaders?.keys];
 }

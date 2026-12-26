@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../http/body_preview.dart';
+import '../http/redacted_headers.dart';
 
 /// Log level for filtering log output.
 enum LogLevel {
@@ -155,7 +156,13 @@ class LoggerConfig {
   /// [logResponseBody] off, which is now the default.
   final int maxBodyLength;
 
-  /// Headers to redact from logs (e.g., Authorization).
+  /// Headers whose value is replaced by `[REDACTED]`, whatever their case.
+  ///
+  /// Defaults to `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`
+  /// and `X-Api-Key`; a list given here replaces that one. `ApiClientFactory`
+  /// adds the headers it is told carry a credential — `AuthConfig.headerName`
+  /// and the names in `AuthConfig.refreshHeaders`. An empty list redacts
+  /// nothing, those included.
   final List<String> redactedHeaders;
 
   /// Custom log handler. If null, uses default print-based logging.
@@ -173,7 +180,7 @@ class LoggerConfig {
     this.logResponseBody = false,
     this.logErrors = true,
     this.maxBodyLength = 1024,
-    this.redactedHeaders = const ['Authorization', 'Cookie', 'Set-Cookie'],
+    this.redactedHeaders = defaultRedactedHeaders,
     this.logHandler,
     this.includeTimestamp = false,
   });

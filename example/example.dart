@@ -194,10 +194,10 @@ void main() async {
     // them aggregatable instead of visible only after an incident.
     tracingConfig: const TracingConfig(),
     // Logger configuration (v1.0.1+)
-    loggerConfig: const LoggerConfig(
-      level: LogLevel.info,
-      redactedHeaders: ['Authorization'],
-    ),
+    //
+    // Credential headers are redacted by default, the one AuthConfig names
+    // included.
+    loggerConfig: const LoggerConfig(level: LogLevel.info),
     // Error tracking configuration (v1.0.1+)
     // Wired to the SentrySetup helpers initialised in [setupSentry] above.
     //
