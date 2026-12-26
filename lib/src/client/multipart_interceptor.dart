@@ -7,7 +7,7 @@ import '../errors/multipart_replay_exception.dart';
 /// Interceptor that automatically handles multipart/form-data requests.
 ///
 /// Features:
-/// - Auto-detects `File` or `List<File>` in Map data
+/// - Auto-detects `File` and `MultipartFile` in Map data, at any depth
 /// - Converts to FormData and sets Content-Type to multipart/form-data
 /// - Falls back to [defaultContentType] for regular data (default: application/json)
 /// - Respects explicitly set Content-Type in request options
@@ -135,15 +135,15 @@ class MultipartInterceptor extends Interceptor {
     return false;
   }
 
-  /// Checks if the value is a [File] or contains [File] instances.
+  /// Checks if the value is, or contains, a [File] or a [MultipartFile].
   bool _isOrContainsFile(dynamic value) {
-    if (value is File) return true;
-    if (value is List) return value.any(_isOrContainsFile);
+    if (value is File || value is MultipartFile) return true;
+    if (value is Iterable) return value.any(_isOrContainsFile);
     if (value is Map) return value.values.any(_isOrContainsFile);
     return false;
   }
 
-  /// Checks if the map contains any File values.
+  /// Checks if the map contains any file.
   bool _containsFiles(Map<String, dynamic> data) {
     return data.values.any(_isOrContainsFile);
   }

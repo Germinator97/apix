@@ -228,4 +228,27 @@ void main() {
       expect(fieldsOf(form), containsPair('meta[owner][label]', 'ops'));
     });
   });
+
+  group('a MultipartFile the caller built is a file too', () {
+    MultipartFile bytes() =>
+        MultipartFile.fromBytes([1, 2, 3], filename: 'photo.jpg');
+
+    test('alone in a map', () async {
+      final form = await send({'photo': bytes(), 'caption': 'hi'});
+
+      expect(fileKeysOf(form), ['photo'],
+          reason: 'a map holding no File went out as JSON, which cannot '
+              'encode it: the request failed before it was sent');
+      expect(fieldsOf(form), {'caption': 'hi'});
+    });
+
+    test('nested, and in a set', () async {
+      final form = await send({
+        'user': {'photo': bytes()},
+        'more': {bytes()},
+      });
+
+      expect(form.files, hasLength(2));
+    });
+  });
 }

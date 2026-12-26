@@ -57,6 +57,8 @@
 * `…DecodeDataOrNull` returns `null` on an empty list (`{"data": []}`, or `[]` at
   the root), which is how PHP writes an empty object; it threw a
   `ParsingException`.
+* A map whose only files are `MultipartFile`s is sent as `multipart/form-data`; it
+  failed to encode as JSON.
 
 ## 6.0.0
 
