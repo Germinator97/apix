@@ -10,6 +10,8 @@
 * `AuthConfig.trustedHosts` (off by default): the token is sent, and a `401`
   refreshed, only for the origin of `baseUrl` and the hosts listed. Without it, a
   request to a whole URL carries the token to any server.
+* `CancelledException`, thrown when the caller cancelled the request. It extends
+  `ApiException`, which was thrown before with the same message.
 
 ### Fixed
 

@@ -1074,6 +1074,7 @@ an `UnauthorizedException` — and still refreshes — with the text in
 
 ```
 ApiException
+├── CancelledException (your CancelToken: usually the one to ignore)
 ├── NetworkException
 │   ├── TimeoutException
 │   └── ConnectionException

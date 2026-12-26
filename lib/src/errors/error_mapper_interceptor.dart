@@ -6,6 +6,7 @@ import '../http/header_values.dart';
 import '../http/json_media_type.dart';
 import '../http/retry_after.dart';
 import 'api_exception.dart';
+import 'cancelled_exception.dart';
 import 'http_exception.dart';
 import 'network_exception.dart';
 
@@ -114,8 +115,7 @@ class ErrorMapperInterceptor extends Interceptor {
         return _mapBadResponse(err, errorCodeKey);
 
       case DioExceptionType.cancel:
-        return ApiException(
-          message: 'Request cancelled',
+        return CancelledException(
           originalError: err,
           stackTrace: err.stackTrace,
         );
