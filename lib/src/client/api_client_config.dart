@@ -8,7 +8,7 @@ import 'response_validator_interceptor.dart';
 /// ```dart
 /// final config = ApiClientConfig(
 ///   baseUrl: 'https://api.example.com',
-///   timeout: Duration(seconds: 60),
+///   connectTimeout: Duration(seconds: 60),
 ///   headers: {'X-Custom': 'value'},
 /// );
 /// ```
