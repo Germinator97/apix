@@ -11,6 +11,9 @@ import '../http/cache_vary.dart';
 /// only one network request is executed and all callers
 /// receive the same response.
 ///
+/// A cancellation is not shared: when the caller whose request is running
+/// cancels it, the others start one of their own.
+///
 /// Example:
 /// ```dart
 /// final deduplicator = RequestDeduplicator();
@@ -43,19 +46,30 @@ class RequestDeduplicator {
   /// Deduplicates the request if an identical one is already in flight.
   ///
   /// Returns the response from the original request if deduplicated,
-  /// or executes [execute] if this is the first request.
+  /// or executes [execute] if this is the first request — or if the original
+  /// one was cancelled by its own caller while this one still wants an answer.
   Future<Response<dynamic>> deduplicate(
     RequestOptions options,
     Future<Response<dynamic>> Function() execute,
   ) async {
     final key = generateKey(options);
 
-    // Check if there's already a pending request
-    if (_pending.containsKey(key)) {
-      final pending = _pending[key]!;
+    // Join a pending request, for as long as there is one.
+    //
+    // A loop because joining can end without an answer: the caller running the
+    // request may cancel it, and that says nothing about what this one wants.
+    // The first waiter to resume finds the slot empty and takes it, so the
+    // others join it on their next turn — one new request, not one each.
+    for (var pending = _pending[key];
+        pending != null;
+        pending = _pending[key]) {
       pending.waiterCount++;
       try {
         return await pending.completer.future;
+      } on DioException catch (e) {
+        final withdrawnByOther = e.type == DioExceptionType.cancel &&
+            !(options.cancelToken?.isCancelled ?? false);
+        if (!withdrawnByOther) rethrow;
       } finally {
         pending.waiterCount--;
       }

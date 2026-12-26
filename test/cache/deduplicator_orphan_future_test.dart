@@ -92,7 +92,7 @@ void main() {
           await gate.future;
           throw DioException(
             requestOptions: options,
-            type: DioExceptionType.cancel,
+            type: DioExceptionType.connectionError,
           );
         });
         // Let the first registration land before the duplicate arrives.

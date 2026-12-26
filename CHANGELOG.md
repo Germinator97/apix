@@ -9,6 +9,8 @@
 * A cached body served offline no longer has its TTL restarted: `isStale` stays
   true for as long as the network is gone, instead of turning false on the
   second request.
+* Cancelling a request no longer cancels the identical ones deduplicated with
+  it: one of the remaining callers sends its own.
 
 ## 6.0.0
 
