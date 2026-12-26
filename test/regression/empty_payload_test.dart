@@ -65,13 +65,29 @@ void main() {
     });
 
     test('the single-object variant too', () async {
-      for (final body in shapes.values.where((b) => b is! List)) {
+      for (final body in [
+        ...shapes.values,
+        // What PHP writes for an empty object.
+        {'code': 200, 'data': <dynamic>[]},
+      ]) {
         expect(
           await clientReturning(body)
               .getAndDecodeDataOrNull<int>('/x', (j) => j['id'] as int),
           isNull,
+          reason: '$body',
         );
       }
+    });
+
+    test('but not a list with something in it', () async {
+      await expectLater(
+        clientReturning({
+          'data': [
+            {'id': 1},
+          ],
+        }).getAndDecodeDataOrNull<int>('/x', (j) => j['id'] as int),
+        throwsA(isA<ParsingException>()),
+      );
     });
   });
 

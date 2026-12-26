@@ -54,6 +54,9 @@
   the user out; only one that failed to open was treated as an outage.
 * An `ApiException` is thrown with the stack trace of the request; they all
   started at the same line of `ApiClient`.
+* `…DecodeDataOrNull` returns `null` on an empty list (`{"data": []}`, or `[]` at
+  the root), which is how PHP writes an empty object; it threw a
+  `ParsingException`.
 
 ## 6.0.0
 

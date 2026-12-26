@@ -353,9 +353,14 @@ class ApiClient {
     return from(payload as Map<String, dynamic>);
   }
 
+  /// An empty *list* is an absent object: PHP encodes an empty array as `[]`
+  /// whether it stood for a list or for a map, so this is how such a backend
+  /// spells `{}`. A list with something in it is still a mismatch.
   static R? _asObjectOrNull<R>(
           dynamic payload, R Function(Map<String, dynamic>) from) =>
-      payload == null ? null : from(payload as Map<String, dynamic>);
+      payload == null || (payload is List && payload.isEmpty)
+          ? null
+          : from(payload as Map<String, dynamic>);
 
   List<R> _asObjectList<R>(
       dynamic payload, R Function(Map<String, dynamic>) from) {
