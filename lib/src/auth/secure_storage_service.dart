@@ -74,8 +74,9 @@ class SecureStorageService {
   ///
   /// If no [storage] is provided, a default [FlutterSecureStorage] is created
   /// with secure defaults (RSA OAEP + AES-GCM on Android).
-  /// On iOS, the accessibility is set to `KeychainAccessibility.first_unlock`
-  /// to ensure the data is accessible only when the device is unlocked.
+  /// On iOS, the accessibility is set to `KeychainAccessibility.first_unlock`:
+  /// the data is readable once the device has been unlocked after a restart,
+  /// and stays so while it is locked — which background work needs.
   ///
   /// ## Why `resetOnError: false`, against the plugin's own default
   ///
