@@ -126,7 +126,11 @@ void main() {
 
         expect(r.ended, isEmpty);
         expect(r.tokens.accessToken, 'old');
-        expect(r.errors.single, isNot(isA<AuthException>()));
+        expect(
+            r.errors.single,
+            isA<ApiException>()
+                .having((e) => e, 'type', isNot(isA<AuthException>()))
+                .having((e) => e.originalError, 'originalError', dropped));
       }
     });
 

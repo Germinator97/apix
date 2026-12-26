@@ -54,7 +54,9 @@
   `TooManyRequestsException`, `ClientException`) instead of an `AuthException`. In
   `onRefresh`, let the `DioException` out: `false` still ends the session.
 * A connection that drops while the refresh request is on the wire no longer signs
-  the user out; only one that failed to open was treated as an outage.
+  the user out: `onAuthFailure` is not called, the tokens stay, and the waiting
+  requests receive an `ApiException` whose `originalError` is the
+  `SocketException`, instead of an `AuthException`.
 * An `ApiException` is thrown with the stack trace of the request; they all
   started at the same line of `ApiClient`.
 * `…DecodeDataOrNull` returns `null` on an empty list (`{"data": []}`, or `[]` at

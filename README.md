@@ -223,6 +223,7 @@ await client.cacheInterceptor?.clearCache();
 | The refresh | Session | The waiting requests receive |
 |---|---|---|
 | gets no answer (connection, timeout) | kept | `ConnectionException`, `TimeoutException` |
+| loses its connection once sent | kept | `ApiException`, the `SocketException` in `originalError` |
 | is answered `408`, `429` or `5xx` | kept | that error: `ServerException`, `TooManyRequestsException`… |
 | is answered `400`, body not `invalid_grant` or unreadable | kept | `ClientException` |
 | is answered `400` with `{"error": "invalid_grant"}`, `401` or `403` | ended | `AuthException` |
