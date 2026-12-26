@@ -1,3 +1,12 @@
+## Unreleased
+
+### Fixed
+
+* The cache fallback of `networkFirst` and `httpCacheAware` answers only when no
+  response came back (connection, timeout) or on a `5xx`. A `401`, `403`, `404`
+  — any `4xx` — and a cancellation now reach the caller as an exception; they
+  came back as a `200` carrying the old body.
+
 ## 6.0.0
 
 ### Breaking

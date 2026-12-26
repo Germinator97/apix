@@ -493,12 +493,14 @@ final options = Options().compose(client.dio.options, '/users')
 | Strategy | Behavior | Can return stale? |
 |----------|----------|-------------------|
 | `cacheFirst` | Serve cache immediately, refresh in the background (stale-while-revalidate) | **Yes** — flagged |
-| `networkFirst` | Network first, fall back to cache on failure | **Yes**, on fallback — flagged |
+| `networkFirst` | Network first, fall back to cache when no response came back or on a `5xx` | **Yes**, on fallback — flagged |
 | `httpCacheAware` | Follow the server's `Cache-Control` / `ETag` | No (`304` is server-confirmed) |
 | `cacheOnly` | Cache only, never network — fails if missing **or expired** | No |
 | `networkOnly` | Network only, never read cache | No |
 
-`networkFirst` is the default: configure nothing and you get fresh data.
+`networkFirst` is the default: configure nothing and you get fresh data. Its
+fallback, like `httpCacheAware`'s, never hides an answer: a `4xx` and a
+cancellation reach you as exceptions, whatever is stored.
 
 #### Entries are scoped to whoever asked — `varyHeaders`
 

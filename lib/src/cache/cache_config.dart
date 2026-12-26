@@ -118,7 +118,12 @@ enum CacheStrategy {
   /// the UI.
   cacheFirst,
 
-  /// Try network first, fall back to cache on failure.
+  /// Try network first, fall back to cache when the network has failed.
+  ///
+  /// "Failed" means no response came back — connection, timeout — or the
+  /// server answered `5xx`. A `4xx` is an answer: it reaches the caller as its
+  /// typed exception, never as the old body. A cancelled request is not
+  /// answered from the cache either.
   ///
   /// The fallback serves whatever is cached, expired included, because stale
   /// data beats no data when the network is gone; it is flagged `isStale` when
@@ -129,7 +134,8 @@ enum CacheStrategy {
   /// Respect HTTP cache headers (Cache-Control, ETag, etc).
   ///
   /// Freshness is the server's call: a `304 Not Modified` serves the cached
-  /// body as fresh regardless of the local TTL.
+  /// body as fresh regardless of the local TTL. Falls back to the cache in the
+  /// same cases as [networkFirst].
   httpCacheAware,
 
   /// Always use network, never read or serve the cache.

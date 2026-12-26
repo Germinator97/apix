@@ -6,9 +6,11 @@ import 'package:dio/dio.dart';
 
 import '../client/response_validator_interceptor.dart';
 import '../errors/api_exception.dart';
+import '../errors/error_mapper_interceptor.dart';
 import '../http/body_fingerprint.dart';
 import '../http/cache_vary.dart';
 import '../http/header_values.dart';
+import '../http/transport_failure.dart';
 import '../observability/observer_guard.dart';
 import 'cache_config.dart';
 import 'cache_entry.dart';
@@ -21,7 +23,7 @@ import 'request_deduplicator.dart';
 /// - [CacheStrategy.cacheFirst]: serve cache immediately — stale included —
 ///   and revalidate in the background
 /// - [CacheStrategy.networkFirst]: try network first, fall back to cache
-///   (possibly stale) on failure
+///   (possibly stale) when no response came back, or on a 5xx
 /// - [CacheStrategy.httpCacheAware]: follow the server's `Cache-Control` /
 ///   `ETag` directives
 /// - [CacheStrategy.cacheOnly]: only use cache, and only while it is valid
@@ -349,15 +351,6 @@ class CacheInterceptor extends Interceptor {
       final options = err.requestOptions;
       final strategy = _getStrategy(options);
 
-      // A body the consumer's `responseValidator` refused is a business
-      // failure, not a transport one. Answering it from storage would swap the
-      // failure the caller must see for a stale success.
-      if (options.extra[ResponseValidatorInterceptor.validationFailedKey] ==
-          true) {
-        handler.next(err);
-        return;
-      }
-
       // Only handle networkFirst and httpCacheAware fallback
       if (strategy != CacheStrategy.networkFirst &&
           strategy != CacheStrategy.httpCacheAware) {
@@ -393,6 +386,11 @@ class CacheInterceptor extends Interceptor {
         }
       }
 
+      if (!_mayAnswerFromCache(err)) {
+        handler.next(err);
+        return;
+      }
+
       // Try to return cached response on network failure. An expired entry is
       // served on purpose here — stale data beats no data when the network is
       // gone — but it is flagged so the caller can say so.
@@ -414,6 +412,38 @@ class CacheInterceptor extends Interceptor {
       _reportCacheFailure(CacheOperation.read, e, st);
       handler.next(err);
     }
+  }
+
+  /// Whether a stored body may stand in for the answer [err] failed to bring.
+  ///
+  /// One predicate for the two paths that fall back — [onError], and the
+  /// deduplicated path in [_handleWithDeduplication] — so they cannot disagree.
+  ///
+  /// Yes when no response came back (connection, timeouts) and on a `5xx`: the
+  /// server could not answer, and earlier data beats none. No on a `4xx`: the
+  /// server did answer, and "you may no longer read this" or "this is gone"
+  /// must not come back as a `200` carrying the old body. No on a
+  /// cancellation either — the caller withdrew the question; it carries no
+  /// status and is no transport failure, so it needs no clause of its own.
+  ///
+  /// Judged on the exception the caller would receive, not on the raw status:
+  /// a request whose `401` led to a token refresh that found no network
+  /// carries that `401` still, and failed for want of a network.
+  bool _mayAnswerFromCache(DioException err) {
+    // A body the consumer's `responseValidator` refused is a business
+    // failure, not a transport one. Answering it from storage would swap the
+    // failure the caller must see for a stale success.
+    if (err.requestOptions
+            .extra[ResponseValidatorInterceptor.validationFailedKey] ==
+        true) {
+      return false;
+    }
+
+    final failure = ErrorMapperInterceptor.mapDioException(err);
+    if (isTransportFailure(failure)) return true;
+
+    final status = failure.statusCode ?? err.response?.statusCode;
+    return status != null && status >= 500 && status < 600;
   }
 
   /// Answers a `304 Not Modified` from the stored entry, restarting its
@@ -611,7 +641,7 @@ class CacheInterceptor extends Interceptor {
       // For networkFirst, try cache fallback. Read through the guarded helper
       // for the same reason: a throwing read here would escape to the same
       // catch and replay the request that has just failed.
-      if (strategy == CacheStrategy.networkFirst) {
+      if (strategy == CacheStrategy.networkFirst && _mayAnswerFromCache(e)) {
         final cached = await _readQuietly(cacheKey);
         if (cached != null) {
           final cachedResponse = _buildResponseFromCache(
@@ -1040,8 +1070,9 @@ extension CacheResponseExtension on Response<dynamic> {
   ///
   /// True in the two situations where apix knowingly hands back expired data:
   /// `cacheFirst` serving instantly while it revalidates behind, and
-  /// `networkFirst` / `httpCacheAware` falling back to cache after a network
-  /// failure. Both are useful; both are lies if the caller can't tell.
+  /// `networkFirst` / `httpCacheAware` falling back to cache when no response
+  /// came back or the server answered 5xx. Both are useful; both are lies if
+  /// the caller can't tell.
   ///
   /// Surface it — "showing data from earlier, refreshing…" — anywhere the
   /// value's age changes what the user should do with it. On a stock level, a
