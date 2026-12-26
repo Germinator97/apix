@@ -155,6 +155,10 @@ class ErrorTrackingConfig {
   String renderUrl(Uri uri) =>
       redactUrls ? redactQueryValues(uri) : uri.toString();
 
+  /// Renders [path], a `RequestOptions.path`, as it should appear in a report:
+  /// a query written into it, or a whole URL, is redacted like [renderUrl]'s.
+  String renderPath(String path) => redactUrls ? redactPath(path) : path;
+
   /// Redacts sensitive headers.
   Map<String, dynamic> redactHeaders(Map<String, dynamic> headers) {
     final result = Map<String, dynamic>.from(headers);
@@ -378,7 +382,7 @@ class ErrorTrackingInterceptor extends Interceptor {
     return {
       'method': options.method,
       'url': config.renderUrl(options.uri),
-      'path': options.path,
+      'path': config.renderPath(options.path),
       'headers':
           config.redactHeaders(Map<String, dynamic>.from(options.headers)),
       if (config.captureRequestBody && options.data != null)

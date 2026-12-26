@@ -24,6 +24,8 @@
   log and the error tracker, whatever their `redactedHeaders`; the default list
   gains `Proxy-Authorization` and `X-Api-Key`. An empty list still redacts
   nothing.
+* A query written into the path (`get("/reset?token=…")`), or a whole URL given as
+  the path, is redacted in the `path` sent to the error tracker, as `url` was.
 
 ## 6.0.0
 

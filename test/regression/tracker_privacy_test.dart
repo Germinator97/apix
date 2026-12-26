@@ -112,6 +112,27 @@ void main() {
       expect(wired.contexts.single['path'], '/reset');
     });
 
+    for (final (name, path) in [
+      ('written into the path', '/reset?token=super-secret-value'),
+      ('of a whole URL', 'https://api.test/reset?token=super-secret-value'),
+    ]) {
+      test('a query $name is redacted too', () async {
+        final wired = clientWith(failing());
+
+        await expectLater(
+          wired.client.get<dynamic>(path),
+          throwsA(isA<ApiException>()),
+        );
+
+        expect(
+          everythingSent(wired.contexts, wired.breadcrumbs, wired.exceptions),
+          isNot(contains('super-secret-value')),
+          reason: '`url` was redacted and `path` sent as written',
+        );
+        expect(wired.contexts.single['path'], contains('/reset?token='));
+      });
+    }
+
     test('a URL without a query is untouched', () async {
       final wired = clientWith(failing());
 
@@ -135,11 +156,12 @@ void main() {
       );
 
       await expectLater(
-        wired.client.get<dynamic>('/reset', queryParameters: {'token': 'keep'}),
+        wired.client.get<dynamic>('/reset?token=keep'),
         throwsA(isA<ApiException>()),
       );
 
       expect(wired.contexts.single['url'], contains('token=keep'));
+      expect(wired.contexts.single['path'], '/reset?token=keep');
     });
   });
 
