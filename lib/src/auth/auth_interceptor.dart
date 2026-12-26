@@ -51,6 +51,24 @@ class AuthInterceptor extends Interceptor {
   /// Whether a refresh is currently in progress.
   bool get isRefreshing => _refreshCompleter != null;
 
+  /// Zone key under which a refresh marks everything it runs.
+  static const Object _refreshZoneKey = #apixRefresh;
+
+  /// Whether the current code was started by the refresh now in progress.
+  ///
+  /// A request the app sends through this very client from `onRefresh`,
+  /// `onTokenRefreshed` or `onAuthFailure` must not wait for the refresh: the
+  /// refresh is waiting for it, and neither would ever end. The zone is what
+  /// links the two — nothing on the request itself says who sent it.
+  ///
+  /// Compared with the running refresh rather than merely tested for presence:
+  /// what a callback leaves running (a timer, a listener) keeps the zone long
+  /// after the refresh is over, and must go back to refreshing normally.
+  bool get _isInsideRefresh {
+    final running = _refreshCompleter;
+    return running != null && identical(Zone.current[_refreshZoneKey], running);
+  }
+
   @override
   void onRequest(
     RequestOptions options,
@@ -137,7 +155,8 @@ class AuthInterceptor extends Interceptor {
       // Never attempt refresh for refresh requests themselves (prevents deadlock)
       // or auth-retried requests (prevents infinite loop)
       if (err.requestOptions.extra[isRefreshRequestKey] == true ||
-          err.requestOptions.extra[isAuthRetryKey] == true) {
+          err.requestOptions.extra[isAuthRetryKey] == true ||
+          _isInsideRefresh) {
         handler.next(err);
         return;
       }
@@ -236,9 +255,15 @@ class AuthInterceptor extends Interceptor {
       return _refreshCompleter!.future;
     }
 
-    // Start a new refresh
-    _refreshCompleter = Completer<_RefreshOutcome>();
+    // Start a new refresh, marking what it runs — see [_isInsideRefresh].
+    final completer = _refreshCompleter = Completer<_RefreshOutcome>();
+    return runZoned(
+      _runRefresh,
+      zoneValues: {_refreshZoneKey: completer},
+    );
+  }
 
+  Future<_RefreshOutcome> _runRefresh() async {
     try {
       bool success;
 

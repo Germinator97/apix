@@ -9,6 +9,10 @@ import 'token_provider.dart';
 ///
 /// Returns `true` if refresh was successful, `false` otherwise.
 ///
+/// Prefer a [Dio] of your own for the refresh call. Sent through the client
+/// being refreshed it works, but carries the expired token, and a `401` it
+/// receives is handed back to you as it is instead of starting a refresh.
+///
 /// Consider using `refreshEndpoint` with `OnTokenRefreshedCallback` instead
 /// for a simpler refresh flow.
 typedef RefreshCallback = Future<bool> Function(TokenProvider tokenProvider);
@@ -78,13 +82,16 @@ typedef OnAuthFailureCallback = Future<void> Function(
 ///
 /// **2. Legacy approach:** Use [onRefresh] callback for full control
 /// ```dart
+/// // A Dio of its own: the client being refreshed is waiting for this call.
+/// final refreshDio = Dio(BaseOptions(baseUrl: 'https://api.example.com'));
+///
 /// final authConfig = AuthConfig(
 ///   tokenProvider: MyTokenProvider(),
 ///   onRefresh: (provider) async {
 ///     final refreshToken = await provider.getRefreshToken();
 ///     if (refreshToken == null) return false;
 ///
-///     final response = await dio.post('/auth/refresh', data: {
+///     final response = await refreshDio.post('/auth/refresh', data: {
 ///       'refresh_token': refreshToken,
 ///     });
 ///

@@ -11,6 +11,9 @@
   second request.
 * Cancelling a request no longer cancels the identical ones deduplicated with
   it: one of the remaining callers sends its own.
+* A request sent through the same client from `onRefresh`, `onTokenRefreshed` or
+  `onAuthFailure` no longer hangs, with every request behind it, when it gets a
+  `401`: the callback receives the error.
 
 ## 6.0.0
 
