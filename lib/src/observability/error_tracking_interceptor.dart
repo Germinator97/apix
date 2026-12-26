@@ -70,6 +70,9 @@ class ErrorTrackingConfig {
 
   /// Callback to capture exceptions.
   ///
+  /// Not called for a request the caller cancelled: that is a decision, not an
+  /// error. It is still logged.
+  ///
   /// Receives the **typed [ApiException]** — `ServerException`,
   /// `NotFoundException`, `ConnectionException`, ... — not the underlying
   /// `DioException`. That matters for a tracker: the exception's runtime type
@@ -281,11 +284,15 @@ class ErrorTrackingInterceptor extends Interceptor {
       return;
     }
 
-    if (config.enabled && config.onError != null) {
+    // A cancellation is the caller changing their mind: a search field cancels
+    // on every keystroke, and each one was filed as an error.
+    if (config.enabled &&
+        config.onError != null &&
+        err.type != DioExceptionType.cancel) {
       final statusCode = err.response?.statusCode;
 
       // For HTTP errors (badResponse), only capture status codes in captureStatusCodes.
-      // Non-HTTP errors (timeout, connection, unknown) are always captured.
+      // Every other failure (timeout, connection, unknown) is captured.
       if (err.type != DioExceptionType.badResponse ||
           (statusCode != null &&
               config.captureStatusCodes.contains(statusCode))) {

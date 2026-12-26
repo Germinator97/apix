@@ -826,8 +826,9 @@ channel available for reporting is the one that just failed, and routing it
 back would risk a loop.
 
 A request is also observed **once**, even when deduplication makes it travel
-the interceptor chain twice — so one cancelled request is one log line and one
-tracker event, not two.
+the interceptor chain twice — so one failed request is one log line and one
+tracker event, not two. A request you cancelled is logged, and never
+sent to the tracker.
 
 ### 📊 Logging
 

@@ -133,7 +133,8 @@ void main() {
     test('and exactly once in absolute terms', () async {
       final tally = await _cancelDuring(dedup: true);
 
-      expect(tally.captured, hasLength(1));
+      expect(tally.captured, isEmpty,
+          reason: 'cancelling is a decision, not an error to track');
       expect(tally.errorLogs, equals(1));
     });
   });

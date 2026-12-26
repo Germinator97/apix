@@ -61,6 +61,8 @@
   `ParsingException`.
 * A map whose only files are `MultipartFile`s is sent as `multipart/form-data`; it
   failed to encode as JSON.
+* A cancelled request is no longer sent to the error tracker. It is still
+  logged.
 
 ## 6.0.0
 

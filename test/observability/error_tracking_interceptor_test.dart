@@ -491,14 +491,12 @@ void main() {
       expect(capturedErrors, isEmpty);
     });
 
-    test('always captures non-HTTP errors regardless of captureStatusCodes',
-        () {
+    test('captures non-HTTP failures regardless of captureStatusCodes', () {
       final types = [
         DioExceptionType.connectionTimeout,
         DioExceptionType.sendTimeout,
         DioExceptionType.receiveTimeout,
         DioExceptionType.connectionError,
-        DioExceptionType.cancel,
         DioExceptionType.unknown,
       ];
 
