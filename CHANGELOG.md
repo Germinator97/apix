@@ -7,6 +7,9 @@
 * `RetryConfig.retryOnConnectionError` (off by default): a `GET` or `HEAD` whose
   connection failed or dropped before a response is retried. Not timeouts, not
   TLS failures.
+* `AuthConfig.trustedHosts` (off by default): the token is sent, and a `401`
+  refreshed, only for the origin of `baseUrl` and the hosts listed. Without it, a
+  request to a whole URL carries the token to any server.
 
 ### Fixed
 

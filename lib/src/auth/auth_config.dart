@@ -189,6 +189,22 @@ class AuthConfig {
   /// Defaults to `[401]`.
   final List<int> refreshStatusCodes;
 
+  /// Hosts, besides the one of `baseUrl`, that may receive the token.
+  ///
+  /// `null`, the default, sends it **everywhere**: a request whose path is a
+  /// whole URL (`get('https://files.example.com/…')`) ignores `baseUrl`, and
+  /// carries the token to that server. Its `401` even starts a refresh.
+  ///
+  /// Any list, an empty one included, restricts it: the token is attached, and
+  /// a refresh started, only for the origin of `baseUrl` — same scheme, host
+  /// and port — and for the hosts listed. An entry is a host
+  /// (`files.example.com`, on any port) or a host and a port
+  /// (`files.example.com:8443`); subdomains are not implied. When `baseUrl` is
+  /// `https`, a listed host reached over `http` does not get the token.
+  ///
+  /// A header you set on the request yourself is never removed.
+  final List<String>? trustedHosts;
+
   /// Creates an [AuthConfig].
   const AuthConfig({
     required this.tokenProvider,
@@ -201,7 +217,29 @@ class AuthConfig {
     this.headerName = 'Authorization',
     this.headerPrefix = 'Bearer',
     this.refreshStatusCodes = const [401],
+    this.trustedHosts,
   });
+
+  /// Whether a request to [uri] may carry the token, for a client on [baseUrl].
+  ///
+  /// See [trustedHosts].
+  bool trusts(Uri uri, {required String baseUrl}) {
+    final trusted = trustedHosts;
+    if (trusted == null) return true;
+
+    final base = Uri.tryParse(baseUrl);
+    if (base != null &&
+        uri.scheme == base.scheme &&
+        uri.host == base.host &&
+        uri.port == base.port) {
+      return true;
+    }
+    if (base?.scheme == 'https' && uri.scheme != 'https') return false;
+    return trusted.any((entry) {
+      final host = entry.toLowerCase();
+      return host == uri.host || host == '${uri.host}:${uri.port}';
+    });
+  }
 
   /// Formats the authorization header value.
   String formatHeaderValue(String token) {
@@ -237,6 +275,7 @@ class AuthConfig {
     String? headerName,
     String? headerPrefix,
     List<int>? refreshStatusCodes,
+    List<String>? trustedHosts,
   }) {
     return AuthConfig(
       tokenProvider: tokenProvider ?? this.tokenProvider,
@@ -249,6 +288,7 @@ class AuthConfig {
       headerName: headerName ?? this.headerName,
       headerPrefix: headerPrefix ?? this.headerPrefix,
       refreshStatusCodes: refreshStatusCodes ?? this.refreshStatusCodes,
+      trustedHosts: trustedHosts ?? this.trustedHosts,
     );
   }
 }

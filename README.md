@@ -214,6 +214,8 @@ await client.cacheInterceptor?.clearCache();
 > `clearCache()`, `invalidateUrl()`, `invalidatePath()` — on the instance the
 > client actually uses. It returns `null` when no `cacheConfig` was given.
 
+**Which servers receive the token**: all of them, by default. A request whose path is a whole URL ignores `baseUrl` and still carries the token — to a CDN or a partner's API as well. `trustedHosts: const []` keeps it to the origin of `baseUrl`; add the other hosts that need it: `trustedHosts: const ['files.example.com', 'legacy.example.com:8443']`. A `401` from any other server no longer starts a refresh.
+
 **Refresh token queue**: If multiple requests fail with 401, only one refresh is triggered and all requests wait then retry automatically. If refresh fails, `onAuthFailure` is called **once** (not per queued request).
 
 **When a failed refresh signs the user out**: only when it says something about the session.

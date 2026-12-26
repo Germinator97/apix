@@ -76,8 +76,9 @@ class AuthInterceptor extends Interceptor {
     RequestInterceptorHandler handler,
   ) async {
     try {
-      // Skip auth header for refresh requests to avoid injecting the expired token
-      if (options.extra[isRefreshRequestKey] == true) {
+      // Skip auth header for refresh requests to avoid injecting the expired
+      // token, and for servers that must not see it.
+      if (options.extra[isRefreshRequestKey] == true || !_isTrusted(options)) {
         handler.next(options);
         return;
       }
@@ -154,10 +155,12 @@ class AuthInterceptor extends Interceptor {
   ) async {
     try {
       // Never attempt refresh for refresh requests themselves (prevents deadlock)
-      // or auth-retried requests (prevents infinite loop)
+      // or auth-retried requests (prevents infinite loop), nor for a server the
+      // token was not sent to: its 401 says nothing about the token.
       if (err.requestOptions.extra[isRefreshRequestKey] == true ||
           err.requestOptions.extra[isAuthRetryKey] == true ||
-          _isInsideRefresh) {
+          _isInsideRefresh ||
+          !_isTrusted(err.requestOptions)) {
         handler.next(err);
         return;
       }
@@ -265,6 +268,11 @@ class AuthInterceptor extends Interceptor {
       );
     }
   }
+
+  /// Whether [options] goes to a server that may see the token.
+  bool _isTrusted(RequestOptions options) =>
+      config.trustedHosts == null ||
+      config.trusts(options.uri, baseUrl: dio.options.baseUrl);
 
   /// Whether the token in store is no longer the one [options] was sent with.
   ///
