@@ -177,6 +177,9 @@ class LoggerConfig {
   final bool redactUrls;
 
   /// Custom log handler. If null, uses default print-based logging.
+  ///
+  /// When set, nothing is printed: everything apix logs, the details of
+  /// [LogLevel.trace] included, is in the [LogEntry] it receives.
   final LogHandler? logHandler;
 
   /// Whether to include timestamps in default log output.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apix/apix.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -120,5 +122,46 @@ void main() {
       expect(entry.url, contains('/x'));
       expect(entry.error, isNotNull);
     });
+  });
+
+  group('a log handler receives everything, and is the only one to', () {
+    Future<({List<String> printed, List<LogEntry> entries})> trace(int status,
+        {required bool isHandled}) async {
+      final printed = <String>[];
+      final entries = <LogEntry>[];
+      final config = LoggerConfig.trace();
+      final client = clientWith(
+        ScriptedAdapter((options, i) => jsonResponse({'reply': 'body'}, status,
+            headers: {
+              'x-served-by': ['node-1']
+            })),
+        isHandled ? config.copyWith(logHandler: entries.add) : config,
+      );
+      await runZoned(
+        () => client.post<dynamic>('/x', data: {'question': 'body'}).then<void>(
+            (_) {},
+            onError: (Object _) {}),
+        zoneSpecification: ZoneSpecification(
+            print: (self, parent, zone, line) => printed.add(line)),
+      );
+      return (printed: printed, entries: entries);
+    }
+
+    for (final status in [200, 500]) {
+      test('on a $status, at trace level', () async {
+        final handled = await trace(status, isHandled: true);
+
+        expect(handled.printed, isEmpty,
+            reason: 'headers and bodies were printed past the handler');
+        expect(handled.entries, hasLength(2));
+        expect(handled.entries.first.headers, isNotEmpty);
+        expect(handled.entries.first.body, {'question': 'body'});
+        expect(handled.entries.last.body, {'reply': 'body'});
+
+        final printed = (await trace(status, isHandled: false)).printed;
+        expect(printed.join(), contains('question: body'));
+        expect(printed.join(), contains('reply: body'));
+      });
+    }
   });
 }

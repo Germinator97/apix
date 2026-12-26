@@ -83,7 +83,7 @@ class LoggerInterceptor extends Interceptor {
 
     _emit(entry);
 
-    if (config.level == LogLevel.trace) {
+    if (_printsDetails) {
       _printRequestDetails(options);
     }
   }
@@ -110,7 +110,7 @@ class LoggerInterceptor extends Interceptor {
 
     _emit(entry);
 
-    if (config.level == LogLevel.trace) {
+    if (_printsDetails) {
       _printResponseDetails(response);
     }
   }
@@ -144,10 +144,18 @@ class LoggerInterceptor extends Interceptor {
 
     _emit(entry);
 
-    if (config.level == LogLevel.trace) {
+    if (_printsDetails) {
       _printErrorDetails(err);
     }
   }
+
+  /// Whether to print the lines `trace` adds below an entry.
+  ///
+  /// Only without a [LoggerConfig.logHandler]: the entry a handler receives
+  /// already carries the headers, the body and the error those lines spell
+  /// out, and printing them too sent them past the sink that was chosen.
+  bool get _printsDetails =>
+      config.level == LogLevel.trace && config.logHandler == null;
 
   /// Hands [entry] to the consumer's sink, or prints it.
   ///
