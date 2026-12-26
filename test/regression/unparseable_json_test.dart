@@ -173,8 +173,8 @@ void main() {
       expect(reported.single, isA<ParsingException>());
     });
 
-    test('under networkFirst a stored entry answers, as for any failure',
-        () async {
+    // The server answered: its answer is reported, not replaced by an older one.
+    test('under networkFirst, a stored entry does not hide it', () async {
       final adapter = ScriptedAdapter((o, i) =>
           i == 0 ? jsonResponse({'v': 1}, 200) : claimingJson('{"v":', 200));
       final client = clientFor(
@@ -183,10 +183,12 @@ void main() {
       );
 
       await client.get<dynamic>('/thing');
-      final fallback = await client.get<dynamic>('/thing');
 
-      expect(bodyOf(fallback)['v'], 1);
-      expect(fallback.isFromCache, isTrue);
+      await expectLater(
+        client.get<dynamic>('/thing'),
+        throwsA(isA<ParsingException>()
+            .having((e) => e.statusCode, 'statusCode', 200)),
+      );
     });
   });
 
