@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../http/body_fingerprint.dart';
 import '../http/cache_vary.dart';
+import '../http/response_type_key.dart';
 
 /// Deduplicates identical concurrent requests.
 ///
@@ -114,7 +115,8 @@ class RequestDeduplicator {
     }
   }
 
-  /// Generates a unique key for the request based on method, URL, and body.
+  /// Generates a unique key for the request based on method, URL, body, and
+  /// the type the response is decoded into.
   ///
   /// Scoped by [varyHeaders] when any are configured — see the constructor.
   String generateKey(RequestOptions options) {
@@ -129,6 +131,9 @@ class RequestDeduplicator {
     // implementation is what keeps the two keys from disagreeing again.
     final body = bodyFingerprint(options.data);
     if (body != null) buffer.write('|b:$body');
+
+    final type = responseTypeKey(options);
+    if (type != null) buffer.write('|t:$type');
 
     final vary = varyFingerprint(options, varyHeaders);
     if (vary != null) buffer.write('|v:$vary');

@@ -11,6 +11,7 @@ import '../errors/parsing_exception.dart';
 import '../http/body_fingerprint.dart';
 import '../http/cache_vary.dart';
 import '../http/header_values.dart';
+import '../http/response_type_key.dart';
 import '../http/transport_failure.dart';
 import '../observability/observer_guard.dart';
 import 'cache_config.dart';
@@ -120,8 +121,8 @@ class CacheInterceptor extends Interceptor {
   /// merely starts with it.
   ///
   /// A key is `METHOD:scheme://authority/path` optionally followed by `?query`
-  /// and by the `|v:` identity fragment, so anything else after the prefix
-  /// means a different URL.
+  /// and by `|` fragments (body, response type, identity), so anything else
+  /// after the prefix means a different URL.
   bool _matchesUrlExactly(String key, String prefix) {
     if (!key.startsWith(prefix)) return false;
     if (key.length == prefix.length) return true;
@@ -784,6 +785,9 @@ class CacheInterceptor extends Interceptor {
     // had and no stored entry is orphaned by this.
     final body = bodyFingerprint(options.data);
     if (body != null) buffer.write('|b:$body');
+
+    final type = responseTypeKey(options);
+    if (type != null) buffer.write('|t:$type');
 
     // Digest, never the value: `EncryptedCacheStorage` leaves keys in clear
     // text on purpose, so an embedded bearer token would be written to disk by

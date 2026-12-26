@@ -76,6 +76,9 @@
   side: the handler receives all of it, in the `LogEntry`.
 * `invalidateUrl` finds the entries of a client whose `baseUrl` ends with `/`; it
   returned `false` and removed nothing.
+* The same URL requested as bytes and as JSON no longer shares a cache entry or a
+  deduplicated request. Entries stored for a `responseType` other than `json` are
+  fetched again once.
 
 ### Docs
 
