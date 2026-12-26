@@ -47,6 +47,14 @@ void main() {
             : jsonResponse({'message': 'no'}, status),
       );
 
+  /// Claims JSON, and is cut short.
+  ResponseBody garbled(int status) =>
+      textResponse('{"v":', status, contentType: 'application/json');
+
+  /// Answers `200` once, then [status] with JSON that does not parse.
+  ScriptedAdapter okThenGarbled(int status) => ScriptedAdapter((options, i) =>
+      i == 0 ? jsonResponse({'v': 'old'}, 200) : garbled(status));
+
   /// Answers `200` once, then fails with [failure].
   ScriptedAdapter okThenThrow(Object Function(RequestOptions) failure) =>
       ScriptedAdapter((options, i) {
@@ -86,6 +94,35 @@ void main() {
           expect(bodyOf(response)['v'], 'old');
         });
       }
+
+      test('a 200 that cannot be read is answered from the cache', () async {
+        final client = clientWith(okThenGarbled(200), deduplicate: deduplicate);
+        await client.get<dynamic>('/me');
+
+        final response = await client.get<dynamic>('/me');
+
+        expect(response.isFromCache, isTrue);
+        expect(bodyOf(response)['v'], 'old');
+      });
+
+      test('with nothing stored, it reaches the caller', () async {
+        final client = clientWith(ScriptedAdapter((options, i) => garbled(200)),
+            deduplicate: deduplicate);
+
+        await expectLater(
+          client.get<dynamic>('/me'),
+          throwsA(isA<ParsingException>()
+              .having((e) => e.statusCode, 'statusCode', 200)),
+        );
+      });
+
+      test('a 404 that cannot be read is still a 404', () async {
+        final client = clientWith(okThenGarbled(404), deduplicate: deduplicate);
+        await client.get<dynamic>('/me');
+
+        await expectLater(
+            client.get<dynamic>('/me'), throwsA(isA<NotFoundException>()));
+      });
 
       test('a 401 whose refresh is refused reaches the caller', () async {
         final failures = <Object?>[];
@@ -186,33 +223,42 @@ void main() {
       // The inner request of the deduplicated path passes through the error
       // chain, where the fallback answers it; the outer one then stored that
       // answer as if the network had given it, with a TTL of its own.
-      test('serving an expired entry offline does not make it fresh', () async {
-        final storage = InMemoryCacheStorage();
-        final client = ApiClientFactory.create(
-          baseUrl: 'https://api.test',
-          httpClientAdapter: okThenThrow((options) => DioException(
+      for (final (failure, adapter) in [
+        (
+          'offline',
+          () => okThenThrow((options) => DioException(
                 requestOptions: options,
                 type: DioExceptionType.connectionError,
-              )),
-          cacheConfig: CacheConfig(
-            storage: storage,
-            enableDeduplication: deduplicate,
-          ),
-        );
-        await client.get<dynamic>('/me');
-        final key = (await storage.keys()).single;
-        final expired =
-            (await storage.get(key))!.copyWith(expiresAt: DateTime.utc(2020));
-        await storage.set(key, expired);
+              ))
+        ),
+        ('on an unreadable 200', () => okThenGarbled(200)),
+      ]) {
+        test('serving an expired entry $failure does not make it fresh',
+            () async {
+          final storage = InMemoryCacheStorage();
+          final client = ApiClientFactory.create(
+            baseUrl: 'https://api.test',
+            httpClientAdapter: adapter(),
+            cacheConfig: CacheConfig(
+              storage: storage,
+              enableDeduplication: deduplicate,
+            ),
+          );
+          await client.get<dynamic>('/me');
+          final key = (await storage.keys()).single;
+          final expired =
+              (await storage.get(key))!.copyWith(expiresAt: DateTime.utc(2020));
+          await storage.set(key, expired);
 
-        final first = await client.get<dynamic>('/me');
-        final second = await client.get<dynamic>('/me');
+          final first = await client.get<dynamic>('/me');
+          final second = await client.get<dynamic>('/me');
 
-        expect(first.isStale, isTrue);
-        expect(second.isStale, isTrue,
-            reason: 'nothing has confirmed this body since it expired');
-        expect((await storage.get(key))!.expiresAt, expired.expiresAt);
-      });
+          expect(first.isStale, isTrue);
+          expect(second.isStale, isTrue,
+              reason: 'nothing has confirmed this body since it expired');
+          expect((await storage.get(key))!.expiresAt, expired.expiresAt);
+        });
+      }
 
       test('a cancelled request is not answered from the cache', () async {
         final adapter = _GatedAdapter();
@@ -243,7 +289,7 @@ void main() {
   test('httpCacheAware follows the same rule', () async {
     Future<Response<dynamic>> second(int status) async {
       final client = clientWith(
-        okThenStatus(status),
+        status == 200 ? okThenGarbled(status) : okThenStatus(status),
         deduplicate: true,
         strategy: CacheStrategy.httpCacheAware,
         ttl: Duration.zero,
@@ -254,6 +300,31 @@ void main() {
 
     await expectLater(second(403), throwsA(isA<ForbiddenException>()));
     expect((await second(503)).isFromCache, isTrue);
+    final unreadable = await second(200);
+    expect(unreadable.isFromCache, isTrue);
+    expect(unreadable.isStale, isTrue);
+  });
+
+  // The caller has its stale answer already: nothing is thrown, and the entry
+  // waits for the next revalidation.
+  test('cacheFirst keeps its entry when the revalidation cannot be read',
+      () async {
+    final adapter = okThenGarbled(200);
+    final client = clientWith(
+      adapter,
+      deduplicate: true,
+      strategy: CacheStrategy.cacheFirst,
+      ttl: Duration.zero,
+    );
+    await client.get<dynamic>('/me');
+
+    for (var i = 0; i < 2; i++) {
+      final response = await client.get<dynamic>('/me');
+      await pumpEventQueue();
+      expect(response.isStale, isTrue);
+      expect(bodyOf(response)['v'], 'old');
+    }
+    expect(adapter.callCount, 3, reason: 'each stale read tried again');
   });
 }
 

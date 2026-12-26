@@ -16,8 +16,8 @@
 ### Fixed
 
 * The cache fallback of `networkFirst` and `httpCacheAware` answers only when no
-  response came back (connection, timeout) or on a `5xx`. A `401`, `403`, `404`
-  — any `4xx` —, a cancellation and a success whose JSON cannot be read now
+  response came back (connection, timeout) or on a `5xx`, or on a `2xx` whose JSON
+  cannot be read. A `401`, `403`, `404` — any `4xx` — and a cancellation now
   reach the caller as an exception; they came back as a `200` carrying the old
   body.
 * A cached body served offline no longer has its TTL restarted: `isStale` stays

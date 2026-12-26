@@ -120,8 +120,9 @@ enum CacheStrategy {
 
   /// Try network first, fall back to cache when the network has failed.
   ///
-  /// "Failed" means no response came back — connection, timeout — or the
-  /// server answered `5xx`. A `4xx` is an answer: it reaches the caller as its
+  /// "Failed" means no response came back — connection, timeout —, the server
+  /// answered `5xx`, or it answered `2xx` with JSON that cannot be read, cut
+  /// short for instance. A `4xx` is an answer: it reaches the caller as its
   /// typed exception, never as the old body. A cancelled request is not
   /// answered from the cache either.
   ///

@@ -506,7 +506,7 @@ final options = Options().compose(client.dio.options, '/users')
 | Strategy | Behavior | Can return stale? |
 |----------|----------|-------------------|
 | `cacheFirst` | Serve cache immediately, refresh in the background (stale-while-revalidate) | **Yes** — flagged |
-| `networkFirst` | Network first, fall back to cache when no response came back or on a `5xx` | **Yes**, on fallback — flagged |
+| `networkFirst` | Network first, fall back to cache when no response came back, on a `5xx`, or on a `2xx` whose JSON cannot be read | **Yes**, on fallback — flagged |
 | `httpCacheAware` | Follow the server's `Cache-Control` / `ETag` | No (`304` is server-confirmed) |
 | `cacheOnly` | Cache only, never network — fails if missing **or expired** | No |
 | `networkOnly` | Network only, never read cache | No |

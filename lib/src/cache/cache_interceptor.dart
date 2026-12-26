@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import '../client/response_validator_interceptor.dart';
 import '../errors/api_exception.dart';
 import '../errors/error_mapper_interceptor.dart';
+import '../errors/parsing_exception.dart';
 import '../http/body_fingerprint.dart';
 import '../http/cache_vary.dart';
 import '../http/header_values.dart';
@@ -419,8 +420,9 @@ class CacheInterceptor extends Interceptor {
   /// One predicate for the two paths that fall back — [onError], and the
   /// deduplicated path in [_handleWithDeduplication] — so they cannot disagree.
   ///
-  /// Yes when no response came back (connection, timeouts) and on a `5xx`: the
-  /// server could not answer, and earlier data beats none. No on a `4xx`: the
+  /// Yes when no response came back (connection, timeouts), on a `5xx`, and on
+  /// a `2xx` whose body does not decode: the server could not answer, or its
+  /// answer is unusable, and earlier data beats none. No on a `4xx`: the
   /// server did answer, and "you may no longer read this" or "this is gone"
   /// must not come back as a `200` carrying the old body. No on a
   /// cancellation either — the caller withdrew the question; it carries no
@@ -443,7 +445,10 @@ class CacheInterceptor extends Interceptor {
     if (isTransportFailure(failure)) return true;
 
     final status = failure.statusCode ?? err.response?.statusCode;
-    return status != null && status >= 500 && status < 600;
+    if (status == null) return false;
+    final isUnreadable =
+        failure is ParsingException && status >= 200 && status < 300;
+    return isUnreadable || (status >= 500 && status < 600);
   }
 
   /// Answers a `304 Not Modified` from the stored entry, restarting its
