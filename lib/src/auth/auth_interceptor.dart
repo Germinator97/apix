@@ -169,6 +169,24 @@ class AuthInterceptor extends Interceptor {
       if (statusCode != null &&
           config.shouldRefresh(statusCode) &&
           canRefresh) {
+        // Another request may have renewed the token while this one was on its
+        // way back. Replaying is then enough: a second refresh would, on a
+        // backend that revokes the previous token at each refresh, break the
+        // replay of the request that asked for the first.
+        if (await _tokenChangedSince(err.requestOptions)) {
+          try {
+            handler.resolve(await _retryRequest(err.requestOptions));
+            return;
+          } on DioException catch (e) {
+            // The newer token is refused too: this request has not had a
+            // refresh of its own yet, so it still gets one.
+            if (!config.shouldRefresh(e.response?.statusCode ?? 0)) {
+              handler.next(e);
+              return;
+            }
+          }
+        }
+
         // Wait for refresh and retry
         final outcome = await _handleRefresh();
 
@@ -230,6 +248,25 @@ class AuthInterceptor extends Interceptor {
           type: DioExceptionType.unknown,
         ),
       );
+    }
+  }
+
+  /// Whether the token in store is no longer the one [options] was sent with.
+  ///
+  /// False while a refresh is running — its outcome is what to wait for — and
+  /// when either side is missing: a request that carried no token, or a store
+  /// that holds none, is for the refresh to settle. A store that cannot be
+  /// read is left to it as well, since it is what reports that failure.
+  Future<bool> _tokenChangedSince(RequestOptions options) async {
+    if (isRefreshing) return false;
+    final sent = options.headers[config.headerName];
+    if (sent is! String) return false;
+    try {
+      final token = await config.tokenProvider.getAccessToken();
+      if (token == null || token.isEmpty || isRefreshing) return false;
+      return config.formatHeaderValue(token) != sent;
+    } catch (_) {
+      return false;
     }
   }
 

@@ -14,6 +14,8 @@
 * A request sent through the same client from `onRefresh`, `onTokenRefreshed` or
   `onAuthFailure` no longer hangs, with every request behind it, when it gets a
   `401`: the callback receives the error.
+* A `401` that arrives once the token has already been renewed replays the
+  request with the new token instead of refreshing a second time.
 
 ## 6.0.0
 
