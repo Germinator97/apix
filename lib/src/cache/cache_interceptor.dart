@@ -632,7 +632,14 @@ class CacheInterceptor extends Interceptor {
       //
       // Kept awaited rather than moved after the resolve: the write stays
       // deterministic for callers that inspect the store right after a request.
-      if (_shouldStore(strategy) && _shouldCacheResponse(response)) {
+      //
+      // Never what came out of the store. The inner request passes through
+      // [onError] and may come back answered from it; writing that body again
+      // restarted its TTL, so an expired entry served offline once was
+      // reported as fresh by every later request.
+      if (_shouldStore(strategy) &&
+          !response.isFromCache &&
+          _shouldCacheResponse(response)) {
         await _storeQuietly(cacheKey, response, strategy);
       }
 

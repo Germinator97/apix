@@ -183,6 +183,37 @@ void main() {
         });
       });
 
+      // The inner request of the deduplicated path passes through the error
+      // chain, where the fallback answers it; the outer one then stored that
+      // answer as if the network had given it, with a TTL of its own.
+      test('serving an expired entry offline does not make it fresh', () async {
+        final storage = InMemoryCacheStorage();
+        final client = ApiClientFactory.create(
+          baseUrl: 'https://api.test',
+          httpClientAdapter: okThenThrow((options) => DioException(
+                requestOptions: options,
+                type: DioExceptionType.connectionError,
+              )),
+          cacheConfig: CacheConfig(
+            storage: storage,
+            enableDeduplication: deduplicate,
+          ),
+        );
+        await client.get<dynamic>('/me');
+        final key = (await storage.keys()).single;
+        final expired =
+            (await storage.get(key))!.copyWith(expiresAt: DateTime.utc(2020));
+        await storage.set(key, expired);
+
+        final first = await client.get<dynamic>('/me');
+        final second = await client.get<dynamic>('/me');
+
+        expect(first.isStale, isTrue);
+        expect(second.isStale, isTrue,
+            reason: 'nothing has confirmed this body since it expired');
+        expect((await storage.get(key))!.expiresAt, expired.expiresAt);
+      });
+
       test('a cancelled request is not answered from the cache', () async {
         final adapter = _GatedAdapter();
         final client = clientWith(adapter, deduplicate: deduplicate);
