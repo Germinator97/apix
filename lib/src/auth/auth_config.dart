@@ -90,7 +90,7 @@ typedef OnAuthFailureCallback = Future<void> Function(
 ///       data['refresh_token'],
 ///     );
 ///   },
-///   onAuthFailure: (tokenProvider) async {
+///   onAuthFailure: (tokenProvider, error) async {
 ///     await tokenProvider.clearTokens();
 ///     // Navigate to login, show dialog, etc.
 ///   },
