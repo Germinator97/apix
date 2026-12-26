@@ -11,6 +11,13 @@ void main() {
     );
   });
 
+  test('credentials written before the host are withheld', () {
+    const url = 'https://user:synthetic-password@api.test:8443/x';
+    expect(redactPath(url), 'https://[REDACTED]@api.test:8443/x');
+    expect(redactQueryValues(Uri.parse('$url?a=1')),
+        'https://[REDACTED]@api.test:8443/x?a=[REDACTED]');
+  });
+
   test('a path without a query comes back as written', () {
     expect(redactPath('/users/42'), '/users/42');
     expect(redactPath('http://[bad/reset'), 'http://[bad/reset');

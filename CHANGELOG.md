@@ -28,6 +28,7 @@
   the path, is redacted in the `path` sent to the error tracker, as `url` was.
 * A failed request whose query holds a value that is not UTF-8 (`?q=%E9`) reaches
   the error tracker; the event was lost.
+* `user:password@` in a URL is redacted before it reaches the error tracker.
 
 ## 6.0.0
 

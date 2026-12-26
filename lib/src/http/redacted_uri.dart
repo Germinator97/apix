@@ -6,6 +6,8 @@ const String redactedValue = '[REDACTED]';
 /// `https://api.test/reset?token=abc&lang=fr` becomes
 /// `https://api.test/reset?token=[REDACTED]&lang=[REDACTED]`.
 ///
+/// A `user:password@` in front of the host is replaced too.
+///
 /// ## Why the names stay
 ///
 /// Removing the query outright would be the safe-looking choice and a worse
@@ -27,17 +29,18 @@ const String redactedValue = '[REDACTED]';
 /// percent-encodes the placeholder into `%5BREDACTED%5D` — correct as a URI and
 /// unreadable as a report, which is the only thing this string is ever used as.
 String redactQueryValues(Uri uri, {String placeholder = redactedValue}) {
-  if (uri.query.isEmpty) return uri.toString();
+  if (uri.query.isEmpty && uri.userInfo.isEmpty) return uri.toString();
 
   final names = _queryNames(uri.query).toList()..sort();
   final redacted = names.map((name) => '$name=$placeholder').join('&');
 
   final buffer = StringBuffer();
   if (uri.hasScheme) buffer.write('${uri.scheme}://');
+  if (uri.userInfo.isNotEmpty) buffer.write('$placeholder@');
   buffer
-    ..write(uri.authority)
-    ..write(uri.path)
-    ..write('?$redacted');
+    ..write(uri.authority.substring(uri.authority.lastIndexOf('@') + 1))
+    ..write(uri.path);
+  if (names.isNotEmpty) buffer.write('?$redacted');
   if (uri.hasFragment) buffer.write('#${uri.fragment}');
 
   return buffer.toString();
@@ -64,13 +67,15 @@ String _decoded(String name) {
 /// [redactQueryValues] for a request path as the caller wrote it.
 ///
 /// `RequestOptions.path` is what was passed to `get(...)`: `/users`, but also
-/// `/reset?token=abc`, or a whole URL. One without a query comes back as it
-/// was; one that is not a URI loses everything after its `?`.
+/// `/reset?token=abc`, or a whole URL. One with nothing to withhold comes back
+/// as it was; one that is not a URI loses everything after its `?`.
 String redactPath(String path) {
-  final query = path.indexOf('?');
-  if (query < 0) return path;
   final uri = Uri.tryParse(path);
-  return uri == null
-      ? '${path.substring(0, query)}?$redactedValue'
-      : redactQueryValues(uri);
+  if (uri != null) {
+    return uri.query.isEmpty && uri.userInfo.isEmpty
+        ? path
+        : redactQueryValues(uri);
+  }
+  final query = path.indexOf('?');
+  return query < 0 ? path : '${path.substring(0, query)}?$redactedValue';
 }

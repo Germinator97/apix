@@ -133,6 +133,20 @@ void main() {
       });
     }
 
+    test('credentials written into a URL are redacted', () async {
+      final wired = clientWith(failing());
+
+      await expectLater(
+        wired.client.get<dynamic>('https://user:synthetic-password@api.test/x'),
+        throwsA(isA<ApiException>()),
+      );
+
+      final sent =
+          everythingSent(wired.contexts, wired.breadcrumbs, wired.exceptions);
+      expect(sent, isNot(contains('synthetic-password')));
+      expect(sent, contains('@api.test/x'));
+    });
+
     test('a value that is not UTF-8 does not cost the event', () async {
       final wired = clientWith(failing());
 
