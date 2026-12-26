@@ -98,7 +98,9 @@ class StatusPreservingTransformer extends Transformer {
           data: text,
         ),
         error: ParsingException(
-          message: 'Failed to parse response body: $error',
+          // Its type, not its text, which quotes the body. See ApiClient.
+          message: 'Failed to parse response body: ${error.runtimeType} '
+              '(see originalError)',
           statusCode: responseBody.statusCode,
           originalError: error,
           stackTrace: stackTrace,
