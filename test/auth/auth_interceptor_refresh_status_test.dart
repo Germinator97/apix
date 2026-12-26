@@ -1,0 +1,139 @@
+import 'package:apix/apix.dart';
+import 'package:apix/testing.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../regression/audit_harness.dart';
+
+/// Which failed refreshes end the session. A backend being deployed answers
+/// `503`, and that used to sign out every user whose token expired meanwhile.
+void main() {
+  /// How the refresh is sent: by apix, or by the app through a Dio of its own.
+  const flows = ['refreshEndpoint', 'onRefresh'];
+
+  ResponseBody garbled() => textResponse('{"error": "invalid_gr', 400,
+      contentType: 'application/json');
+
+  Future<({StubTokenProvider tokens, List<Object?> ended, List<Object> errors})>
+      refreshAnswering(ResponseBody Function() answer, String flow,
+          {int requests = 1}) async {
+    final tokens = StubTokenProvider(accessToken: 'old', refreshToken: 'ref');
+    final ended = <Object?>[];
+    final adapter = ScriptedAdapter((options, i) =>
+        options.path == '/auth/refresh' ? answer() : jsonResponse({}, 401));
+    final refreshDio = Dio(BaseOptions(baseUrl: 'https://api.test'))
+      ..httpClientAdapter = adapter;
+    final isBuiltIn = flow == 'refreshEndpoint';
+    final client = ApiClientFactory.create(
+      baseUrl: 'https://api.test',
+      httpClientAdapter: adapter,
+      authConfig: AuthConfig(
+        tokenProvider: tokens,
+        refreshEndpoint: isBuiltIn ? '/auth/refresh' : null,
+        onRefresh: isBuiltIn
+            ? null
+            : (provider) async {
+                await refreshDio.post<dynamic>('/auth/refresh');
+                return true;
+              },
+        onAuthFailure: (provider, error) async {
+          ended.add(error);
+          await provider.clearTokens();
+        },
+      ),
+    );
+    final errors = <Object>[];
+    await Future.wait([
+      for (var i = 0; i < requests; i++)
+        client.get<dynamic>('/me/$i').then<void>((_) {}, onError: errors.add),
+    ]);
+    expect(errors, hasLength(requests));
+    return (tokens: tokens, ended: ended, errors: errors);
+  }
+
+  for (final flow in flows) {
+    group('$flow, session kept:', () {
+      for (final (name, answer, exception) in [
+        ('500', () => jsonResponse({}, 500), isA<ServerException>()),
+        ('503', () => jsonResponse({}, 503), isA<ServerException>()),
+        ('429', () => jsonResponse({}, 429), isA<TooManyRequestsException>()),
+        ('408', () => jsonResponse({}, 408), isA<ClientException>()),
+        (
+          '400 with another error',
+          () => jsonResponse({'error': 'invalid_request'}, 400),
+          isA<ClientException>()
+        ),
+        if (flow == 'refreshEndpoint')
+          (
+            '400 with JSON that does not parse',
+            garbled,
+            isA<ClientException>()
+          ),
+        (
+          '400 with a page',
+          () => textResponse('<html>invalid_grant</html>', 400,
+              contentType: 'text/html'),
+          isA<ClientException>()
+        ),
+      ]) {
+        test(name, () async {
+          final r = await refreshAnswering(answer, flow, requests: 2);
+
+          expect(r.ended, isEmpty, reason: 'onAuthFailure must not be called');
+          expect(r.tokens.accessToken, 'old');
+          expect(r.tokens.refreshToken, 'ref');
+          expect(r.errors, everyElement(exception),
+              reason: "the caller receives the refresh's own failure");
+          expect(r.errors, everyElement(isNot(isA<AuthException>())));
+        });
+      }
+    });
+
+    group('$flow, session ended:', () {
+      for (final (name, answer) in [
+        ('401', () => jsonResponse({}, 401)),
+        ('403', () => jsonResponse({}, 403)),
+        (
+          '400 invalid_grant',
+          () => jsonResponse({'error': 'invalid_grant'}, 400)
+        ),
+        for (final status in [404, 409, 410, 419, 422])
+          ('$status', () => jsonResponse({}, status)),
+        // A plain Dio drops the status of a body it cannot decode, so nothing
+        // is left to tell this from any other exception.
+        if (flow == 'onRefresh')
+          ('400 with JSON that does not parse, sent by a plain Dio', garbled),
+      ]) {
+        test(name, () async {
+          final r = await refreshAnswering(answer, flow, requests: 2);
+
+          expect(r.ended, hasLength(1));
+          expect(r.tokens.accessToken, isNull);
+          expect(r.errors, everyElement(isA<AuthException>()));
+        });
+      }
+    });
+  }
+
+  test('false, and an exception with no status, still end the session',
+      () async {
+    for (final refresh in <RefreshCallback>[
+      (_) async => false,
+      (_) async => throw const FormatException('garbled'),
+    ]) {
+      var ended = 0;
+      final client = ApiClientFactory.create(
+        baseUrl: 'https://api.test',
+        httpClientAdapter:
+            ScriptedAdapter((options, i) => jsonResponse({}, 401)),
+        authConfig: AuthConfig(
+          tokenProvider: StubTokenProvider(),
+          onRefresh: refresh,
+          onAuthFailure: (_, __) async => ended++,
+        ),
+      );
+      await expectLater(
+          client.get<dynamic>('/me'), throwsA(isA<AuthException>()));
+      expect(ended, 1);
+    }
+  });
+}

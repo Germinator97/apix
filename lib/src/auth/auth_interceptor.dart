@@ -201,15 +201,15 @@ class AuthInterceptor extends Interceptor {
               handler.next(e);
               return;
             }
-          case _RefreshNetworkFailure(exception: final networkException):
-            // Refresh hit a network error — propagate as-is, do NOT log the
-            // user out. onAuthFailure was already skipped in _handleRefresh.
+          case _RefreshUnavailable(exception: final unavailable):
+            // The refresh could not be answered: its own exception reaches the
+            // caller and the session stays. onAuthFailure was already skipped.
             handler.next(
               DioException(
                 requestOptions: err.requestOptions,
                 response: err.response,
-                message: networkException.message,
-                error: networkException,
+                message: unavailable.message,
+                error: unavailable,
                 type: DioExceptionType.unknown,
               ),
             );
@@ -298,7 +298,8 @@ class AuthInterceptor extends Interceptor {
   ///
   /// Returns a [_RefreshOutcome] that distinguishes:
   /// - success,
-  /// - a network failure (e.g. offline) where we must NOT log the user out,
+  /// - an unavailable server (offline, `5xx`…) where we must NOT log the user
+  ///   out,
   /// - an auth failure where the session is genuinely broken.
   Future<_RefreshOutcome> _handleRefresh() async {
     // If refresh is already in progress, wait for it
@@ -342,12 +343,10 @@ class AuthInterceptor extends Interceptor {
       _refreshCompleter!.complete(outcome);
       return outcome;
     } catch (e) {
-      // Distinguish network errors from auth errors so the caller can react
-      // appropriately.
-      final networkException = _classifyAsNetwork(e);
-      if (networkException != null) {
-        // Network failure: do NOT call onAuthFailure (not a credential issue).
-        final outcome = _RefreshNetworkFailure(networkException);
+      final unavailable = _keepsSession(e);
+      if (unavailable != null) {
+        // Not a credential issue: onAuthFailure is not called.
+        final outcome = _RefreshUnavailable(unavailable);
         _refreshCompleter!.complete(outcome);
         return outcome;
       }
@@ -367,31 +366,47 @@ class AuthInterceptor extends Interceptor {
     }
   }
 
-  /// Returns a [NetworkException] when [error] represents a transport-level
-  /// failure (offline, DNS, timeout, …), or `null` otherwise. Used to keep
-  /// network blips from masquerading as auth failures.
-  NetworkException? _classifyAsNetwork(Object error) {
-    if (error is NetworkException) return error;
+  /// What to hand the callers when [error] says nothing about the session, or
+  /// `null` when it ends it.
+  ///
+  /// A refresh that got no answer, or an answer about the server rather than
+  /// about the token, leaves the session as it was: signing the user out
+  /// because the backend is being deployed makes an outage permanent.
+  ///
+  /// The session is kept on a connection failure or a timeout, on `408`, `429`
+  /// and `5xx`, and on a `400` whose body is not the OAuth `invalid_grant`.
+  /// Everything else ends it: `401`, `403`, `400 invalid_grant`, any other
+  /// status, and an error that carries none.
+  ApiException? _keepsSession(Object error) {
+    final ApiException failure;
     if (error is DioException) {
-      switch (error.type) {
-        case DioExceptionType.connectionError:
-        case DioExceptionType.connectionTimeout:
-        case DioExceptionType.sendTimeout:
-        case DioExceptionType.receiveTimeout:
-          final mapped = ErrorMapperInterceptor.mapDioException(error);
-          return mapped is NetworkException ? mapped : null;
-        // badCertificate, badResponse, cancel, unknown, `transformTimeout` (a
-        // data-transformation timeout added in dio 5.10.0) and any future types
-        // are not transport blips, so they are not network failures. Named
-        // cases are intentionally omitted so this default stays reachable on
-        // older dio (apix supports dio >=5.4.0, where new values can't be named
-        // without breaking the lower bound).
-        default:
-          return null;
-      }
+      failure = ErrorMapperInterceptor.mapDioException(error);
+    } else if (error is ApiException) {
+      failure = error;
+    } else {
+      return null;
     }
-    return null;
+
+    if (failure is HttpException) {
+      final status = failure.statusCode ?? 0;
+      final isAboutTheServer =
+          status == 408 || status == 429 || (status >= 500 && status < 600);
+      return isAboutTheServer ||
+              (status == 400 && !_isInvalidGrant(failure.responseBody))
+          ? failure
+          : null;
+    }
+
+    // A refused certificate is a NetworkException too, and is no blip.
+    final isBadCertificate =
+        error is DioException && error.type == DioExceptionType.badCertificate;
+    return failure is NetworkException && !isBadCertificate ? failure : null;
   }
+
+  /// Whether [body] is the error by which an OAuth 2 server says the refresh
+  /// token itself is no longer good (RFC 6749 §5.2).
+  static bool _isInvalidGrant(Object? body) =>
+      body is Map && body['error'] == 'invalid_grant';
 
   /// Performs the simplified refresh flow using [AuthConfig.refreshEndpoint].
   ///
@@ -430,7 +445,7 @@ class AuthInterceptor extends Interceptor {
     } catch (e) {
       // Refused, but for a session that is no longer the current one:
       // `onAuthFailure` would sign out whoever has signed in since.
-      if (_classifyAsNetwork(e) == null &&
+      if (_keepsSession(e) == null &&
           await _sessionChangedSince(refreshToken)) {
         throw const _SessionChanged();
       }
@@ -565,8 +580,8 @@ class AuthException extends UnauthorizedException {
 }
 
 /// Outcome of a token refresh attempt — distinguishes success, an auth-class
-/// failure, and a network-class failure (where the user must NOT be logged
-/// out).
+/// failure, and a server that could not answer (where the user must NOT be
+/// logged out).
 sealed class _RefreshOutcome {
   const _RefreshOutcome();
 }
@@ -591,7 +606,9 @@ class _SessionChanged implements Exception {
   const _SessionChanged();
 }
 
-class _RefreshNetworkFailure extends _RefreshOutcome {
-  final NetworkException exception;
-  const _RefreshNetworkFailure(this.exception);
+/// The refresh failed for a reason that says nothing about the session — see
+/// `AuthInterceptor._keepsSession`.
+class _RefreshUnavailable extends _RefreshOutcome {
+  final ApiException exception;
+  const _RefreshUnavailable(this.exception);
 }

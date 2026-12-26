@@ -216,7 +216,19 @@ await client.cacheInterceptor?.clearCache();
 
 **Refresh token queue**: If multiple requests fail with 401, only one refresh is triggered and all requests wait then retry automatically. If refresh fails, `onAuthFailure` is called **once** (not per queued request).
 
-**Network resilience**: When the refresh request itself fails with a connection or timeout error, the original request is rejected with `NetworkException` (typed: `ConnectionException`, `TimeoutException`) — `onAuthFailure` is **not** invoked, so a connectivity blip never logs the user out. Real auth failures (401/403 from the refresh endpoint) still trigger `AuthException` and call `onAuthFailure`.
+**When a failed refresh signs the user out**: only when it says something about the session.
+
+| The refresh | Session | The waiting requests receive |
+|---|---|---|
+| gets no answer (connection, timeout) | kept | `ConnectionException`, `TimeoutException` |
+| is answered `408`, `429` or `5xx` | kept | that error: `ServerException`, `TooManyRequestsException`… |
+| is answered `400`, body not `invalid_grant` or unreadable | kept | `ClientException` |
+| is answered `400` with `{"error": "invalid_grant"}`, `401` or `403` | ended | `AuthException` |
+| is answered any other status (`404`, `409`, `410`, `419`, `422`…) | ended | `AuthException` |
+| returns `false`, or throws something with no status | ended | `AuthException` |
+| cannot read or write the token storage | ended | `TokenProviderException` |
+
+`onAuthFailure` is called when the session is ended, and only then. The same rules apply to `refreshEndpoint` and to `onRefresh` — provided your `onRefresh` lets its `DioException` out: turned into `false`, an outage signs the user out.
 
 **Token storage failures**: Errors raised by your `TokenProvider` (corrupted keychain, missing entitlements, ...) surface as `TokenProviderException` — see [Error Handling](#error-handling).
 

@@ -36,6 +36,14 @@
 * Signing out — or in as someone else — while a token refresh is in flight is no
   longer undone by its answer: the new tokens are not saved, the waiting requests
   fail with an `AuthException`, and `onAuthFailure` is not called.
+* A token refresh the server could not answer no longer signs the user out. The
+  session ends on `401`, `403`, `400` with `{"error": "invalid_grant"}`, and as
+  before on any other status (`404`, `409`, `410`, `419`, `422`…), on `false`, on
+  an exception without a status and on a token storage failure. It is kept on
+  `408`, `429`, `5xx` and any other `400`: `onAuthFailure` is not called, and the
+  waiting requests receive **the refresh's own exception** (`ServerException`,
+  `TooManyRequestsException`, `ClientException`) instead of an `AuthException`. In
+  `onRefresh`, let the `DioException` out: `false` still ends the session.
 
 ## 6.0.0
 

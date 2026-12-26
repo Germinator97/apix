@@ -7,7 +7,12 @@ import 'token_provider.dart';
 /// Should use the refresh token to obtain new access/refresh tokens,
 /// then call [TokenProvider.saveTokens] with the new values.
 ///
-/// Returns `true` if refresh was successful, `false` otherwise.
+/// Returns `true` if refresh was successful, `false` when the session is over.
+///
+/// **Let the `DioException` of a failed call out rather than returning
+/// `false`.** `false` always ends the session; an exception is read the way the
+/// refresh of `refreshEndpoint` is, so a server that is down does not sign the
+/// user out — see [OnAuthFailureCallback].
 ///
 /// Prefer a [Dio] of your own for the refresh call. Sent through the client
 /// being refreshed it works, but carries the expired token, and a `401` it
@@ -34,14 +39,26 @@ typedef RefreshCallback = Future<bool> Function(TokenProvider tokenProvider);
 typedef OnTokenRefreshedCallback = Future<void> Function(
     Response<dynamic> response);
 
-/// Callback invoked when token refresh fails.
+/// Callback invoked when a token refresh ends the session.
 ///
-/// Called for both simplified and legacy refresh flows when the refresh
-/// cannot complete (network error, invalid refresh token, server rejection, etc.).
+/// Called, for both the simplified and the legacy flow, when the refresh:
+/// - is answered `401`, `403`, or `400` with the OAuth error `invalid_grant`
+///   (`{"error": "invalid_grant"}`);
+/// - is answered any other status not listed below — `404`, `409`, `410`,
+///   `419`, `422`…;
+/// - returned `false`, or had no refresh token to send;
+/// - failed on the token storage, or with an exception that carries no status.
+///
+/// **Not called** when the server could not answer: no connection, a timeout,
+/// `408`, `429`, `5xx`, or a `400` whose body is not `invalid_grant` — one that
+/// cannot be read included. The tokens are left alone and the waiting requests
+/// fail with the refresh's own exception: `ServerException`,
+/// `TooManyRequestsException`, `ConnectionException`…
 ///
 /// The [error] parameter contains the reason for the failure, which can be:
 /// - A [DioException] if the refresh HTTP call failed
-/// - A [TypeError] or other exception if the [OnTokenRefreshedCallback] threw
+/// - A `TokenProviderException` if the storage or the
+///   [OnTokenRefreshedCallback] threw
 /// - `null` if the refresh token was missing or the refresh returned `false`
 ///
 /// Use this to clear stored tokens, redirect to login, or log the user out.
@@ -143,12 +160,10 @@ class AuthConfig {
   /// Only used when [refreshEndpoint] is provided.
   final OnTokenRefreshedCallback? onTokenRefreshed;
 
-  /// Callback invoked when token refresh fails.
+  /// Callback invoked when a token refresh ends the session.
   ///
-  /// Called when the refresh cannot complete, regardless of the reason:
-  /// - Refresh token is null or expired
-  /// - Refresh endpoint returns an error
-  /// - Network error during refresh
+  /// Not called when the server could not answer; [OnAuthFailureCallback] has
+  /// the exact list.
   ///
   /// Use this to clear stored tokens and redirect the user to login.
   /// Called once per refresh attempt, even if multiple requests were queued.
