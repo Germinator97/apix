@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' show Random;
 
 import 'package:dio/dio.dart';
@@ -125,7 +126,20 @@ class RetryInterceptor extends Interceptor {
         }
       }
 
-      await Future<void>.delayed(delay);
+      await _wait(delay, requestOptions.cancelToken);
+
+      // Cancelled meanwhile: nothing to replay, and nobody is waiting.
+      final cancelled = requestOptions.cancelToken?.cancelError;
+      if (cancelled != null) {
+        handler.next(DioException(
+          requestOptions: requestOptions,
+          type: DioExceptionType.cancel,
+          error: cancelled.error,
+          message: cancelled.message,
+          stackTrace: cancelled.stackTrace,
+        ));
+        return;
+      }
 
       // Increment attempt count for the retry
       _setAttemptCount(requestOptions, currentAttempt + 1);
@@ -178,6 +192,23 @@ class RetryInterceptor extends Interceptor {
     return err.type == DioExceptionType.connectionError ||
         (err.type == DioExceptionType.unknown &&
             isDroppedConnection(err.error));
+  }
+
+  /// Waits for [delay], or until [cancelToken] is cancelled.
+  ///
+  /// The timer goes with the wait: left running after a cancellation, it held
+  /// the caller for the whole backoff — up to `maxDelayMs` — and failed any
+  /// widget test that ended in between ("A Timer is still pending").
+  static Future<void> _wait(Duration delay, CancelToken? cancelToken) {
+    final done = Completer<void>();
+    final timer = Timer(delay, () {
+      if (!done.isCompleted) done.complete();
+    });
+    cancelToken?.whenCancel.then((_) {
+      timer.cancel();
+      if (!done.isCompleted) done.complete();
+    }).ignore();
+    return done.future;
   }
 
   /// Resolves the wait duration before the next retry.

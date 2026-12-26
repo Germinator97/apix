@@ -66,6 +66,8 @@
   logged.
 * With a custom `errorCodeKey`, the error tracker receives the same
   `ApiException.code` as the caller.
+* Cancelling a request that is waiting to be retried ends it at once, instead of
+  at the end of the backoff.
 
 ## 6.0.0
 
