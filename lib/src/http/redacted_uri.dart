@@ -29,7 +29,7 @@ const String redactedValue = '[REDACTED]';
 String redactQueryValues(Uri uri, {String placeholder = redactedValue}) {
   if (uri.query.isEmpty) return uri.toString();
 
-  final names = uri.queryParametersAll.keys.toList()..sort();
+  final names = _queryNames(uri.query).toList()..sort();
   final redacted = names.map((name) => '$name=$placeholder').join('&');
 
   final buffer = StringBuffer();
@@ -41,6 +41,24 @@ String redactQueryValues(Uri uri, {String placeholder = redactedValue}) {
   if (uri.hasFragment) buffer.write('#${uri.fragment}');
 
   return buffer.toString();
+}
+
+/// The parameter names of [query], decoded where they can be.
+///
+/// Not `Uri.queryParameters`, which decodes the values too and throws on one
+/// that is not UTF-8 (`?q=%E9`, a Latin-1 "é"): the value being withheld was
+/// what made the whole report disappear.
+Set<String> _queryNames(String query) => {
+      for (final parameter in query.split('&'))
+        if (parameter.isNotEmpty) _decoded(parameter.split('=').first),
+    };
+
+String _decoded(String name) {
+  try {
+    return Uri.decodeQueryComponent(name);
+  } catch (_) {
+    return name;
+  }
 }
 
 /// [redactQueryValues] for a request path as the caller wrote it.

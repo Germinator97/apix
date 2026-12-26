@@ -133,6 +133,22 @@ void main() {
       });
     }
 
+    test('a value that is not UTF-8 does not cost the event', () async {
+      final wired = clientWith(failing());
+
+      await expectLater(
+        wired.client.get<dynamic>('/search?q=%E9'),
+        throwsA(isA<ServerException>()),
+      );
+
+      expect(wired.exceptions, hasLength(1),
+          reason: 'decoding the value threw inside the observer guard, so the '
+              'report vanished without a word');
+      expect(
+          wired.contexts.single['url'], 'https://api.test/search?q=[REDACTED]');
+      expect(wired.breadcrumbs, isNotEmpty);
+    });
+
     test('a URL without a query is untouched', () async {
       final wired = clientWith(failing());
 
