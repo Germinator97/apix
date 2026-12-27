@@ -1061,6 +1061,10 @@ The **message** is automatically extracted from the API response body. Supports 
 
 Falls back to `"HTTP {statusCode}"` if no known field is found.
 
+It is the server's own text on a `5xx` too, which may be internal ("SQLSTATE…"):
+show `ClientException.message` to a user, and a sentence of yours for a
+`ServerException`.
+
 The body is read the same way **whatever the request's `responseType`**: the
 JSON error of a `ResponseType.bytes` download, or of a `plain` call, gives its
 message and `code` too, provided its `Content-Type` is JSON and it is under

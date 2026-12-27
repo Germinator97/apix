@@ -104,6 +104,8 @@
 * `CacheInterceptor.invalidate(key)` removes an entry past its TTL too; it left it,
   and the offline fallback served it.
 * `CacheConfig.cacheErrors` says it needs a `validateStatus` accepting the errors.
+* The README says that the message of a `ServerException` is the text of the server,
+  not one to show.
 
 ## 6.0.0
 
