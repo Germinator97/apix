@@ -3,6 +3,7 @@ import 'dart:math' show Random;
 
 import 'package:dio/dio.dart';
 
+import '../http/observation_marker.dart';
 import '../http/retry_after.dart';
 import '../http/transport_failure.dart';
 import 'retry_config.dart';
@@ -60,6 +61,24 @@ class RetryInterceptor extends Interceptor {
     this.onRetry,
     this.random,
   });
+
+  /// Starts the count again for a request that is not one of our replays.
+  ///
+  /// The count lives on `RequestOptions.extra`, which outlives the call: an app
+  /// that sent the same `RequestOptions` again after a failure — a "Retry"
+  /// button — found it spent, and got no retry at all. A replay after a token
+  /// refresh is still the same request, and keeps its count.
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    final isOurs = options.extra.remove(_replayKey) == true;
+    if (!isOurs && !ObservationMarker.isAuthReplay(options)) {
+      options.extra.remove('_retryAttempt');
+    }
+    handler.next(options);
+  }
+
+  /// Set just before a replay, taken back by [onRequest].
+  static const String _replayKey = '_apix_retry_replay';
 
   @override
   void onError(
@@ -143,6 +162,7 @@ class RetryInterceptor extends Interceptor {
 
       // Increment attempt count for the retry
       _setAttemptCount(requestOptions, currentAttempt + 1);
+      requestOptions.extra[_replayKey] = true;
 
       // Retry the request
       try {

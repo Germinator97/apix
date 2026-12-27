@@ -92,6 +92,8 @@
   between the two writes kept a refresh token the server had already replaced.
 * Two `FileCacheStorage` on the same directory no longer lose a write when both
   store the same key at once.
+* The same `RequestOptions` sent again with `client.dio.fetch` is retried again;
+  its retry count was still spent from the first time.
 
 ### Docs
 

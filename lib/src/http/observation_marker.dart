@@ -72,9 +72,12 @@ class ObservationMarker {
   /// whether to clear its marks, and `MetricsInterceptor` uses it to know
   /// whether it is already measuring this request.
   static bool isReplay(RequestOptions options) {
-    final extra = options.extra;
-    return extra[_retryAttemptKey] != null || extra[_authRetryKey] == true;
+    return options.extra[_retryAttemptKey] != null || isAuthReplay(options);
   }
+
+  /// Whether [options] is being replayed after a token refresh.
+  static bool isAuthReplay(RequestOptions options) =>
+      options.extra[_authRetryKey] == true;
 
   /// Clears the marks at the start of a genuinely new attempt.
   ///
