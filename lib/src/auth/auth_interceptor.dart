@@ -415,10 +415,14 @@ class AuthInterceptor extends Interceptor {
   /// Whether [body] is the error by which an OAuth 2 server says the refresh
   /// token itself is no longer good (RFC 6749 §5.2).
   ///
-  /// Read from text too: a server that labels its JSON `text/plain` still says
-  /// so, and missing it would keep a dead session for good.
+  /// Read from text and from bytes too: a server that labels its JSON
+  /// `text/plain` still says so, whatever `responseType` it is received in, and
+  /// missing it would keep a dead session for good. Bytes that are not UTF-8 are
+  /// replaced rather than refused: an accent in the description must not hide
+  /// the error next to it.
   static bool _isInvalidGrant(Object? body) {
     var value = body;
+    if (value is List<int>) value = utf8.decode(value, allowMalformed: true);
     if (value is String) {
       try {
         value = jsonDecode(value);

@@ -10,6 +10,8 @@
   behind. This holds for every request in flight, not only the entry aimed at: its
   caller gets the answer, but the next read goes to the network again or, offline,
   finds the older entry.
+* A `400 invalid_grant` received as bytes ends the session. With a `responseType`
+  of `bytes` and an answer not labelled JSON, it was kept for good.
 
 ## 6.1.0
 
