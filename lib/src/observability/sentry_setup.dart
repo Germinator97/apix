@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart' show DioException, DioExceptionType;
 import 'package:flutter/foundation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -351,6 +352,10 @@ class SentrySetup {
   /// `dart:async` namesakes. Name matching alone silently discarded every
   /// server error ApiX reported.
   ///
+  /// A **certificate** the device refused is reported, whichever type carries
+  /// it: an expired certificate or an interception is not the network being
+  /// unreliable, and nobody saw either while they were filtered.
+  ///
   /// Everything else keeps the name-based matching below, so a genuine
   /// `dart:async` `TimeoutException` or `dart:io` `HttpException` is still
   /// filtered as before.
@@ -364,26 +369,51 @@ class SentrySetup {
       // and no string is consulted: an ApiX NetworkException is transport
       // noise, any other ApiException is a real error worth reporting.
       if (throwable is ApiException) {
-        if (throwable is NetworkException) return true;
+        if (throwable is NetworkException && !_isCertificateError(throwable)) {
+          return true;
+        }
         continue;
       }
 
       final type = exception.type ?? '';
       final value = exception.value ?? '';
 
+      // A certificate the device refused is not the network being the network:
+      // it is an expired certificate, or someone in the middle.
+      if (value.contains('CERTIFICATE_VERIFY_FAILED')) continue;
+
       // Filter by exception type
       if (_isNetworkExceptionType(type)) {
         return true;
       }
 
-      // Filter by error message
-      if (_isNetworkErrorMessage(value)) {
+      // Filter by error message, for the types whose name does not tell. Not
+      // for any type: a `StateError('Connection closed before init')` is a bug
+      // of the app, and its wording made it disappear.
+      if (_mayBeNetworkException(type, value) &&
+          _isNetworkErrorMessage(value)) {
         return true;
       }
     }
 
     return false;
   }
+
+  static bool _isCertificateError(NetworkException exception) {
+    final cause = exception.originalError;
+    return cause is DioException &&
+        cause.type == DioExceptionType.badCertificate;
+  }
+
+  /// Whether this is an exception that carries network failures *and* others, so
+  /// that only the message tells them apart.
+  ///
+  /// By its name, or by how its text starts: `--obfuscate` renames the type and
+  /// not the text, and Sentry restores the names of a few types only.
+  static bool _mayBeNetworkException(String type, String value) =>
+      const ['OSError', 'DioException'].contains(type) ||
+      const ['OS Error', 'WebSocketException', 'DioException']
+          .any(value.startsWith);
 
   static bool _isNetworkExceptionType(String type) {
     // Reached only for non-ApiX throwables (and for events with no throwable

@@ -85,6 +85,9 @@
 * `cacheFirst` sends one background revalidation per entry, not one per read; its
   answer no longer comes back after `clearCache()` or an `invalidate…`, and a
   storage failure there reaches `onCacheError`.
+* The network-noise filter of `SentrySetup` lets refused certificates through, and
+  no longer drops an error of the app because its message contains words such as
+  `Connection closed`. Expect new events.
 
 ### Docs
 

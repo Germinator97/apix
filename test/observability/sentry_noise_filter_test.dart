@@ -2,6 +2,7 @@ import 'dart:async' as async;
 import 'dart:io' as io;
 
 import 'package:apix/apix.dart';
+import 'package:apix/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -119,11 +120,98 @@ void main() {
       }
     });
 
-    test('network error messages are filtered', () {
+    test('network error messages are filtered for the types that carry them',
+        () {
+      for (final type in ['OSError', 'DioException']) {
+        expect(
+          SentrySetup.isNetworkNoiseError(
+            eventWithoutThrowable(type, value: 'Connection refused'),
+          ),
+          isTrue,
+          reason: type,
+        );
+        expect(
+          SentrySetup.isNetworkNoiseError(
+            eventWithoutThrowable(type, value: 'something else'),
+          ),
+          isFalse,
+          reason: type,
+        );
+      }
+    });
+
+    test('a WebSocketException is filtered by its name, as in 6.0.0', () {
+      expect(
+        SentrySetup.isNetworkNoiseError(eventFor(
+            const io.WebSocketException('Connection to x was not upgraded'))),
+        isTrue,
+      );
+    });
+
+    test('they are recognised by their text once --obfuscate renamed them', () {
+      for (final error in <Object>[
+        const io.OSError('Connection refused', 111),
+        const io.WebSocketException('Connection reset by peer'),
+        DioException(
+            requestOptions: RequestOptions(path: '/x'),
+            message: 'Connection refused'),
+      ]) {
+        expect(
+          SentrySetup.isNetworkNoiseError(
+              eventWithoutThrowable('aB', value: '$error')),
+          isTrue,
+          reason: '$error',
+        );
+      }
+      expect(
+        SentrySetup.isNetworkNoiseError(eventWithoutThrowable('aB',
+            value: '${StateError('Connection closed before init')}')),
+        isFalse,
+      );
+    });
+
+    test('an app error that merely mentions a connection is reported', () {
+      for (final error in <Object>[
+        StateError('Connection closed before init'),
+        Exception('Payment refused: Connection timed out at the bank'),
+      ]) {
+        expect(SentrySetup.isNetworkNoiseError(eventFor(error)), isFalse,
+            reason: '$error');
+      }
+    });
+  });
+
+  group('a refused certificate is reported', () {
+    test('as an ApiX NetworkException', () {
+      final options = RequestOptions(path: '/x');
+      NetworkException around(DioExceptionType type) => NetworkException(
+            message: 'x',
+            originalError: DioException(requestOptions: options, type: type),
+          );
+
       expect(
         SentrySetup.isNetworkNoiseError(
-          eventWithoutThrowable('Whatever', value: 'Connection refused'),
-        ),
+            eventFor(around(DioExceptionType.badCertificate))),
+        isFalse,
+      );
+      expect(
+        SentrySetup.isNetworkNoiseError(
+            eventFor(around(DioExceptionType.connectionError))),
+        isTrue,
+      );
+    });
+
+    test('as a bare dart:io handshake failure', () {
+      expect(
+        SentrySetup.isNetworkNoiseError(eventFor(const io.HandshakeException(
+          'Handshake error in client',
+          io.OSError('CERTIFICATE_VERIFY_FAILED: certificate has expired', 268),
+        ))),
+        isFalse,
+      );
+      expect(
+        SentrySetup.isNetworkNoiseError(eventFor(const io.HandshakeException(
+            'Connection terminated during handshake'))),
         isTrue,
       );
     });
