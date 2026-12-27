@@ -5,6 +5,13 @@ test/
 _bmad/
 build/
 
+# How this repository is worked on, not how the package is used. Dot files and
+# pubspec.lock need no line: pub leaves them out by itself. The patterns of
+# .gitignore do: pub reads only this file where the two sit side by side.
+/CLAUDE.md
+/Makefile
+/RELEASING.md
+
 # Repo-only assets: referenced by nothing that ships (README, example/, lib/),
 # so publishing them only inflates what every consumer downloads. logo.png
 # alone is 140 KB — a fifth of the archive. The README uses

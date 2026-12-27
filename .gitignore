@@ -6,6 +6,7 @@ _bmad
 .dart_tool/
 .packages
 build/
+coverage/
 pubspec.lock
 
 # IDE
