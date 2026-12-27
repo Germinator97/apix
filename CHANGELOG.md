@@ -14,6 +14,8 @@
   of `bytes` and an answer not labelled JSON, it was kept for good.
 * The same `RequestOptions` sent again with `client.dio.fetch` after a token
   refresh is refreshed, and retried, again.
+* `CacheFailure.toString()` no longer prints the query values of the request;
+  `CacheFailure.key` still has them.
 
 ## 6.1.0
 
