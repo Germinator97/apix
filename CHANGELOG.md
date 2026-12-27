@@ -25,7 +25,8 @@
   back (connection, timeout, an error of your own interceptor that carries none),
   on a `5xx` and on a success whose JSON cannot be read. Any `4xx` and a
   cancellation now throw; they came back as a `200` carrying the old body. Only a
-  `401` whose token refresh could not be answered still falls back.
+  `401` whose token refresh could not be answered (no connection, a `5xx`) still
+  falls back.
 * `isStale` stays true for as long as the network is gone, instead of turning
   false on the second offline read.
 * A response marked `Cache-Control: no-store` is stored by no strategy and drops
@@ -61,17 +62,20 @@
   certificate the device refuses: nothing was sent. The waiting requests receive an
   `ApiException` whose `originalError` is the `HandshakeException`. A certificate
   refused by dio's `validateCertificate` still ends the session: dio calls it after
-  the exchange, once the refresh token has reached that server.
+  the exchange, once the refresh token has reached that server. Except when your
+  `onRefresh` calls through an `ApiClient`: it throws a `NetworkException`, and the
+  session is kept, as in 6.0.0.
 * **To do if your server refuses a dead refresh token with another `400`**
   (`{"message": "invalid refresh token"}`): the user is no longer signed out and
   stays on `ClientException`s. Answer `401` or `{"error": "invalid_grant"}`;
   failing that, use `onRefresh` and return `false` for that answer.
-* With `refreshEndpoint`, signing out, or in as someone else, during a refresh is no
-  longer undone by its answer: the waiting requests fail with an `AuthException`,
-  without `onAuthFailure`. A **refused** refresh still calls `onAuthFailure`, unless
-  the store holds another refresh token by then: that is someone else's session.
-  With `onRefresh` you save the tokens: check first that the refresh token in store
-  is still the one you sent.
+* With `refreshEndpoint` and `onTokenRefreshed`, signing out, or in as someone else,
+  during a refresh is no longer undone by its answer: the waiting requests fail with
+  an `AuthException`, without `onAuthFailure`. A **refused** refresh, with or without
+  `onTokenRefreshed`, still calls `onAuthFailure`, unless the store holds another
+  refresh token by then: that is someone else's session. When you save the tokens
+  elsewhere, in `onRefresh` or in an interceptor, check first that the refresh token
+  in store is still the one you sent.
 * Store the new tokens in one place. With `onTokenRefreshed` **and** an interceptor
   that also stores them, a rotated refresh token looks like another sign-in and
   every refresh fails with an `AuthException`: keep one of the two.

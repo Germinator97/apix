@@ -19,8 +19,9 @@ import 'token_provider.dart';
 /// receives is handed back to you as it is instead of starting a refresh.
 ///
 /// The user may sign out while this runs, and only you can tell: apix checks it
-/// for `refreshEndpoint`, but here you save the tokens yourself. Save them only
-/// if [TokenProvider.getRefreshToken] still returns the one you sent.
+/// for `refreshEndpoint` with `onTokenRefreshed`, but here you save the tokens
+/// yourself. Save them only if [TokenProvider.getRefreshToken] still returns the
+/// one you sent.
 ///
 /// Consider using `refreshEndpoint` with `OnTokenRefreshedCallback` instead
 /// for a simpler refresh flow.
@@ -52,7 +53,9 @@ typedef OnTokenRefreshedCallback = Future<void> Function(
 ///   `419`, `422`…;
 /// - returned `false`, or had no refresh token to send;
 /// - is refused by dio's `validateCertificate`: dio calls it once the exchange
-///   is over, so the refresh token has reached that server;
+///   is over, so the refresh token has reached that server. Except when your
+///   `onRefresh` calls through an `ApiClient`: it throws a `NetworkException`,
+///   and the session is kept;
 /// - failed on the token storage, or with any other exception that carries no
 ///   status.
 ///
@@ -184,8 +187,10 @@ class AuthConfig {
   /// both.** The interceptor runs first, so a refresh token it has just
   /// replaced looks like someone else signing in: this callback is not called
   /// and the waiting requests fail with an `AuthException`, at every refresh.
-  /// Without this callback a replaced token is taken as the refresh's own; only
-  /// a sign-out, which leaves no refresh token, is recognised.
+  /// Without this callback a replaced token is taken as the refresh's own: only a
+  /// sign-out that left the store empty is recognised, and an interceptor that
+  /// stores the new tokens has filled it again by then. Have it check first that
+  /// [TokenProvider.getRefreshToken] still returns the token that was sent.
   final OnTokenRefreshedCallback? onTokenRefreshed;
 
   /// Callback invoked when a token refresh ends the session.
