@@ -1,5 +1,4 @@
 import 'package:apix/apix.dart';
-import 'package:apix/testing.dart';
 import 'package:dio/dio.dart' show InterceptorsWrapper;
 import 'package:flutter_test/flutter_test.dart';
 
