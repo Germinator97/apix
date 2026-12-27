@@ -60,6 +60,8 @@ only one network request is executed and all callers
 receive the same response.</p>
 <p>A cancellation is not shared: when the caller whose request is running
 cancels it, the others start one of their own.</p>
+<p>Nor is a request sent by a token refresh (from <code>onRefresh</code> or
+<code>onTokenRefreshed</code>): it always runs on its own.</p>
 <p>Example:</p>
 <pre class="language-dart"><code class="language-dart">final deduplicator = RequestDeduplicator();
 
@@ -291,7 +293,7 @@ the type the response is decoded into.
 <footer>
   <span class="no-break">
     apix
-      6.1.0
+      6.1.1
   </span>
   
 </footer>

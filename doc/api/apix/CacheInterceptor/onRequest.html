@@ -94,6 +94,12 @@ void onRequest(
       return;
     }
 
+    &#47;&#47; A replay is still the request that was sent first, and carries the
+    &#47;&#47; identity it had then.
+    if (!ObservationMarker.isReplay(options)) {
+      options.extra[_generationKey] = _generation;
+    }
+
     final cacheKey = _generateCacheKey(options);
     final strategy = _getStrategy(options);
 
@@ -148,7 +154,7 @@ void onRequest(
 <footer>
   <span class="no-break">
     apix
-      6.1.0
+      6.1.1
   </span>
   
 </footer>

@@ -63,6 +63,9 @@
     
 <section class="desc markdown">
   <p>Clears all cached entries.</p>
+<p>The answer of a request already sent is not stored: it belongs to what was
+just cleared. That holds for every invalidation here, and whichever entry
+it aimed at.</p>
 <p>Returns the number of entries removed — expired ones included, which it
 used to under-report because <a href="../../apix/CacheStorage/keys.html">CacheStorage.keys</a> swept them on its way
 past.</p>
@@ -106,7 +109,7 @@ past.</p>
 <footer>
   <span class="no-break">
     apix
-      6.1.0
+      6.1.1
   </span>
   
 </footer>
