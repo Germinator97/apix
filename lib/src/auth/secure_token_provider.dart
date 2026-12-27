@@ -82,8 +82,12 @@ class SecureTokenProvider implements TokenProvider {
 
   @override
   Future<void> saveTokens(String accessToken, String refreshToken) async {
-    await _storage.write(accessTokenKey, accessToken);
+    // The refresh token first. Killed in between, the app restarts on an old
+    // access token and a good refresh token, which one refresh repairs; the
+    // other way round it kept a refresh token the server had already rotated,
+    // and the session was lost when the access token expired.
     await _storage.write(refreshTokenKey, refreshToken);
+    await _storage.write(accessTokenKey, accessToken);
   }
 
   @override

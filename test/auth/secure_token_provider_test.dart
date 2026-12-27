@@ -76,6 +76,22 @@ void main() {
         verify(() => mockStorage.write('apix_refresh_token', 'new_refresh'))
             .called(1);
       });
+
+      test('interrupted between the two, the refresh token is the new one',
+          () async {
+        final stored = {'apix_access_token': 'a1', 'apix_refresh_token': 'r1'};
+        when(() => mockStorage.write(any(), any())).thenAnswer((call) async {
+          if (stored.containsValue('a2') || stored.containsValue('r2')) {
+            throw StateError('killed');
+          }
+          stored[call.positionalArguments[0] as String] =
+              call.positionalArguments[1] as String;
+        });
+
+        await expectLater(provider.saveTokens('a2', 'r2'), throwsStateError);
+
+        expect(stored, {'apix_access_token': 'a1', 'apix_refresh_token': 'r2'});
+      });
     });
 
     group('clearTokens', () {

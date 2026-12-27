@@ -88,6 +88,8 @@
 * The network-noise filter of `SentrySetup` lets refused certificates through, and
   no longer drops an error of the app because its message contains words such as
   `Connection closed`. Expect new events.
+* `SecureTokenProvider.saveTokens` writes the refresh token first: an app killed
+  between the two writes kept a refresh token the server had already replaced.
 
 ### Docs
 
