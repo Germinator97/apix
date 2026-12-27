@@ -569,6 +569,8 @@ class AuthInterceptor extends Interceptor {
   ///
   /// Marks the request with [isAuthRetryKey] so that if it fails again
   /// with a refresh-triggering status code, no further refresh is attempted.
+  /// The mark goes with the replay: `extra` outlives the call, and an app that
+  /// sends the same [RequestOptions] again is due a refresh of its own.
   Future<Response<dynamic>> _retryRequest(RequestOptions requestOptions) async {
     String? token;
     try {
@@ -592,7 +594,11 @@ class AuthInterceptor extends Interceptor {
     }
 
     requestOptions.extra[isAuthRetryKey] = true;
-    return dio.fetch(requestOptions);
+    try {
+      return await dio.fetch<dynamic>(requestOptions);
+    } finally {
+      requestOptions.extra.remove(isAuthRetryKey);
+    }
   }
 }
 

@@ -12,6 +12,8 @@
   finds the older entry.
 * A `400 invalid_grant` received as bytes ends the session. With a `responseType`
   of `bytes` and an answer not labelled JSON, it was kept for good.
+* The same `RequestOptions` sent again with `client.dio.fetch` after a token
+  refresh is refreshed, and retried, again.
 
 ## 6.1.0
 
