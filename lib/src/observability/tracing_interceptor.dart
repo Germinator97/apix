@@ -124,7 +124,7 @@ class TracingInterceptor extends Interceptor {
     // last one ever reached onError — the earlier ones leaking, silently. One
     // span covers the whole logical request instead, which is also what the
     // caller actually waited for: retries and backoff included.
-    if (config.enabled && options.extra[_spanKey] == null) {
+    if (config.enabled && !_isOpen(options)) {
       // Guarded like every other observation callback: a span starter that
       // throws — no hub, a finished parent, a consumer bug — must not turn a
       // request that would have succeeded into a failure.
@@ -140,7 +140,12 @@ class TracingInterceptor extends Interceptor {
           span.setData('http.request.method', options.method);
           span.setData('server.address', options.uri.host);
           span.setData('url.path', options.uri.path);
-          options.extra[_spanKey] = span;
+          final open = _OpenSpan(span);
+          options.extra[_spanKey] = open;
+          // `onError` cannot be relied on to close it: the error of a
+          // cancellation names the last request built with the token, which for
+          // a deduplicated call is the outer one. The span stayed open.
+          options.cancelToken?.whenCancel.then((_) => open.finish()).ignore();
         }
       });
     }
@@ -176,10 +181,28 @@ class TracingInterceptor extends Interceptor {
   /// through here with the same `extra` map, and finishing a span twice is
   /// how a trace ends up with impossible durations.
   void _finish(RequestOptions options, int? statusCode) {
-    final span = options.extra.remove(_spanKey);
-    if (span is ApiSpan) {
-      guardObserver(() => span.finish(statusCode: statusCode));
-    }
+    final open = options.extra.remove(_spanKey);
+    if (open is _OpenSpan) open.finish(statusCode);
+  }
+
+  static bool _isOpen(RequestOptions options) {
+    final open = options.extra[_spanKey];
+    return open is _OpenSpan && open.span != null;
+  }
+}
+
+/// A span until it is finished, which happens once.
+///
+/// Let go of then, so a cancel token that outlives the request holds nothing.
+class _OpenSpan {
+  _OpenSpan(this.span);
+
+  ApiSpan? span;
+
+  void finish([int? statusCode]) {
+    final open = span;
+    span = null;
+    if (open != null) guardObserver(() => open.finish(statusCode: statusCode));
   }
 }
 

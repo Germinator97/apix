@@ -94,6 +94,8 @@
   store the same key at once.
 * The same `RequestOptions` sent again with `client.dio.fetch` is retried again;
   its retry count was still spent from the first time.
+* A request cancelled under deduplication, which `cacheConfig` enables, is
+  measured and its span closed; it left no metric and an open span.
 
 ### Docs
 

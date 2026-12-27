@@ -274,6 +274,9 @@ class MetricsInterceptor extends Interceptor {
   /// In-flight requests metrics.
   final Map<String, RequestMetrics> _inFlight = {};
 
+  /// The request behind each entry of [_inFlight], for as long as it is there.
+  final Map<String, RequestOptions> _sent = {};
+
   /// Monotonically increasing counter for unique request IDs.
   int _requestCounter = 0;
 
@@ -302,6 +305,7 @@ class MetricsInterceptor extends Interceptor {
       final age = now.difference(metrics.startTime);
       return age > _orphanThreshold;
     });
+    _sent.removeWhere((id, _) => !_inFlight.containsKey(id));
   }
 
   @override
@@ -332,6 +336,8 @@ class MetricsInterceptor extends Interceptor {
         final metrics = _createMetrics(options);
         _inFlight[metrics.requestId] = metrics;
         options.extra['_metrics_request_id'] = metrics.requestId;
+        _sent[metrics.requestId] = options;
+        _recordCancellation(metrics.requestId, options.cancelToken);
       }
 
       _emitBreadcrumb(
@@ -398,17 +404,40 @@ class MetricsInterceptor extends Interceptor {
       return;
     }
 
+    _recordError(err, err.requestOptions);
+    handler.next(err);
+  }
+
+  /// Ends the measure [requestId] when [token] is cancelled.
+  ///
+  /// `onError` cannot be relied on for it. The error of a cancellation belongs
+  /// to the token, and names one request only: the last one built with it. For
+  /// a deduplicated call that is the outer request, which never came through
+  /// here — no metric, and an entry in flight for five minutes.
+  ///
+  /// The listener keeps the id alone: a token may live as long as the app.
+  void _recordCancellation(String requestId, CancelToken? token) {
+    token?.whenCancel.then((err) {
+      final options = _sent[requestId];
+      if (options != null) _recordError(err, options);
+    }).ignore();
+  }
+
+  void _recordError(DioException err, RequestOptions options) {
     if (config.enabled) {
-      final requestId = err.requestOptions.extra['_metrics_request_id'];
+      final requestId = options.extra['_metrics_request_id'];
       final error = err.message ?? err.error?.toString();
-      if (requestId != null) {
+      // A cancellation comes from the token and from `onError`: once is enough.
+      final isRecorded = err.type == DioExceptionType.cancel &&
+          !_inFlight.containsKey(requestId);
+      if (requestId != null && !isRecorded) {
         final metrics = _completeMetrics(
           requestId: requestId as String,
           statusCode: err.response?.statusCode,
           success: false,
           error: error == null ? null : config.renderError(error),
           errorType: err.type.name,
-          requestSize: _getRequestSize(err.requestOptions),
+          requestSize: _getRequestSize(options),
           responseSize:
               err.response != null ? _getResponseSize(err.response!) : null,
         );
@@ -420,10 +449,10 @@ class MetricsInterceptor extends Interceptor {
         _emitBreadcrumb(
           type: BreadcrumbType.error,
           message:
-              '✖ ${err.requestOptions.method} ${config.renderPath(err.requestOptions.path)} [${err.type.name}]',
+              '✖ ${options.method} ${config.renderPath(options.path)} [${err.type.name}]',
           data: {
-            'method': err.requestOptions.method,
-            'url': config.renderUrl(err.requestOptions.uri),
+            'method': options.method,
+            'url': config.renderUrl(options.uri),
             'error_type': err.type.name,
             if (err.response?.statusCode != null)
               'status_code': err.response!.statusCode,
@@ -433,8 +462,6 @@ class MetricsInterceptor extends Interceptor {
         );
       }
     }
-
-    handler.next(err);
   }
 
   /// The in-flight entry [options] is already being measured under, when this
@@ -474,6 +501,7 @@ class MetricsInterceptor extends Interceptor {
     int? responseSize,
   }) {
     final metrics = _inFlight.remove(requestId);
+    _sent.remove(requestId);
     if (metrics == null) return null;
 
     final endTime = DateTime.now();
