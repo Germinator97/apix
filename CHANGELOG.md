@@ -4,16 +4,19 @@
 
 * A token refresh no longer hangs, and every `401` after it, when `onRefresh` or
   `onTokenRefreshed` sends the request that is waiting for it and deduplication is
-  on, as it is by default with a `cacheConfig`.
-* A request in flight when you call `clearCache()` or an `invalidate…` no longer
-  writes its answer back, so a sign-out leaves nothing of the closed account
-  behind. This holds for every request in flight, not only the entry aimed at: its
-  caller gets the answer, but the next read goes to the network again or, offline,
-  finds the older entry.
+  on, as it is by default with a `cacheConfig`. Requests a refresh sends are no
+  longer deduplicated.
+* The answer to a request already sent when you call `clearCache()` or an
+  `invalidate…` is no longer kept, whichever entry you aimed at. Its caller still
+  gets it, but an older entry the invalidation did not remove may stay, and be
+  served again without a network call until it expires (`cacheFirst`,
+  `httpCacheAware`). On sign-out, clear the tokens before the cache: a request sent
+  after `clearCache()` is stored as usual.
 * A `400 invalid_grant` received as bytes ends the session. With a `responseType`
   of `bytes` and an answer not labelled JSON, it was kept for good.
 * The same `RequestOptions` sent again with `client.dio.fetch` after a token
-  refresh is refreshed, and retried, again.
+  refresh is refreshed, and retried, again. `AuthInterceptor.isAuthRetryKey` is
+  therefore no longer in the `extra` of the final response.
 * `CacheFailure.toString()` no longer prints the query values of the request;
   `CacheFailure.key` still has them.
 
