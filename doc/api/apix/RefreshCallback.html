@@ -62,7 +62,14 @@
   <p>Callback for refreshing tokens (legacy approach).</p>
 <p>Should use the refresh token to obtain new access/refresh tokens,
 then call <a href="../apix/TokenProvider/saveTokens.html">TokenProvider.saveTokens</a> with the new values.</p>
-<p>Returns <code>true</code> if refresh was successful, <code>false</code> otherwise.</p>
+<p>Returns <code>true</code> if refresh was successful, <code>false</code> when the session is over.</p>
+<p><strong>Let the <code>DioException</code> of a failed call out rather than returning
+<code>false</code>.</strong> <code>false</code> always ends the session; an exception is read the way the
+refresh of <code>refreshEndpoint</code> is, so a server that is down does not sign the
+user out — see <a href="../apix/OnAuthFailureCallback.html">OnAuthFailureCallback</a>.</p>
+<p>Prefer a <a href="https://pub.dev/documentation/dio/5.11.1/dio/Dio-class.html">Dio</a> of your own for the refresh call. Sent through the client
+being refreshed it works, but carries the expired token, and a <code>401</code> it
+receives is handed back to you as it is instead of starting a refresh.</p>
 <p>Consider using <code>refreshEndpoint</code> with <code>OnTokenRefreshedCallback</code> instead
 for a simpler refresh flow.</p>
 </section>
@@ -96,7 +103,7 @@ for a simpler refresh flow.</p>
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

@@ -64,6 +64,7 @@
 <li><span class="parameter" id="copyWith-param-logErrors"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a>?</span> <span class="parameter-name">logErrors</span>, </span></li>
 <li><span class="parameter" id="copyWith-param-maxBodyLength"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">maxBodyLength</span>, </span></li>
 <li><span class="parameter" id="copyWith-param-redactedHeaders"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/List-class.html">List</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>&gt;</span>?</span> <span class="parameter-name">redactedHeaders</span>, </span></li>
+<li><span class="parameter" id="copyWith-param-redactUrls"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a>?</span> <span class="parameter-name">redactUrls</span>, </span></li>
 <li><span class="parameter" id="copyWith-param-logHandler"><span class="type-annotation"><a href="../../apix/LogHandler.html">LogHandler</a>?</span> <span class="parameter-name">logHandler</span>, </span></li>
 <li><span class="parameter" id="copyWith-param-includeTimestamp"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a>?</span> <span class="parameter-name">includeTimestamp</span>, </span></li>
 </ol>})
@@ -90,6 +91,7 @@
   bool? logErrors,
   int? maxBodyLength,
   List&lt;String&gt;? redactedHeaders,
+  bool? redactUrls,
   LogHandler? logHandler,
   bool? includeTimestamp,
 }) {
@@ -103,6 +105,7 @@
     logErrors: logErrors ?? this.logErrors,
     maxBodyLength: maxBodyLength ?? this.maxBodyLength,
     redactedHeaders: redactedHeaders ?? this.redactedHeaders,
+    redactUrls: redactUrls ?? this.redactUrls,
     logHandler: logHandler ?? this.logHandler,
     includeTimestamp: includeTimestamp ?? this.includeTimestamp,
   );
@@ -134,7 +137,7 @@
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

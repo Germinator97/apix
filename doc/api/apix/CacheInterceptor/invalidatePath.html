@@ -77,6 +77,7 @@ await interceptor.invalidatePath('/users');
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">Future&lt;int&gt; invalidatePath(String pathPattern) async {
+  _generation++;
   return config.storage.removeWhere((key) =&gt; key.contains(pathPattern));
 }</code></pre>
 </section>
@@ -106,7 +107,7 @@ await interceptor.invalidatePath('/users');
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

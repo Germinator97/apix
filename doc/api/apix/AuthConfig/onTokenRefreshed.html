@@ -62,10 +62,18 @@
       </section>
       
 <section class="desc markdown">
-  <p>Callback invoked with the raw <a href="https://pub.dev/documentation/dio/5.4.0/dio/Response-class.html">Response</a> after a successful refresh.</p>
+  <p>Callback invoked with the raw <a href="https://pub.dev/documentation/dio/5.11.1/dio/Response-class.html">Response</a> after a successful refresh.</p>
 <p>The developer is responsible for parsing the response and calling
 <a href="../../apix/TokenProvider/saveTokens.html">TokenProvider.saveTokens</a> with the new tokens.</p>
-<p>Only used when <a href="../../apix/AuthConfig/refreshEndpoint.html">refreshEndpoint</a> is provided.</p>
+<p>Not called when <a href="../../apix/TokenProvider/getRefreshToken.html">TokenProvider.getRefreshToken</a> no longer returns the
+token the refresh was sent with — the user signed out, or someone else
+signed in, while it was in flight. The waiting requests then fail with an
+<code>AuthException</code>, and <a href="../../apix/AuthConfig/onAuthFailure.html">onAuthFailure</a> is not called either.</p>
+<p>Only used when <a href="../../apix/AuthConfig/refreshEndpoint.html">refreshEndpoint</a> is provided — and needed there unless
+something else stores the new tokens, a cookie jar or an interceptor of
+your own. When nothing does, the refresh succeeds and changes nothing: the
+request is replayed with the old token, its <code>401</code> reaches the caller, and
+<a href="../../apix/AuthConfig/onAuthFailure.html">onAuthFailure</a> is not called.</p>
 </section>
 
       
@@ -100,7 +108,7 @@
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

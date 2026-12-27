@@ -112,6 +112,7 @@ bool operator ==(Object other) =&gt;
         maxDelayMs == other.maxDelayMs &amp;&amp;
         respectRetryAfter == other.respectRetryAfter &amp;&amp;
         jitter == other.jitter &amp;&amp;
+        retryOnConnectionError == other.retryOnConnectionError &amp;&amp;
         _listEquals(retryStatusCodes, other.retryStatusCodes) &amp;&amp;
         _setEquals(retryableMethods, other.retryableMethods);</code></pre>
 </section>
@@ -141,7 +142,7 @@ bool operator ==(Object other) =&gt;
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

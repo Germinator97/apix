@@ -75,9 +75,10 @@ unable to tell, and that warning can then appear in Sentry's debug log.</li>
 <li><strong>Stream</strong> (<code>SentryTraceLifecycle.stream</code>, sentry_flutter 10's
 default): a child of the active span — a screen, a <code>Sentry.startSpan</code>
 callback — and, when none is active, a <strong>root span</strong> of its own. Its
-sampling follows the current trace, which Sentry renews on navigation
-and on return to the foreground: every request in a trace is traced,
-or none is.</li>
+sampling follows the current trace, which Sentry renews on return
+to the foreground after a while or, with a <code>SentryNavigatorObserver</code>,
+on navigation if <code>enableNewTraceOnNavigation</code> is set: every request in
+a trace is traced, or none is.</li>
 </ul>
 <p>Both branches are needed. In stream mode there is no transaction, so
 <code>Sentry.getSpan()</code> is null, and <code>startChild</code> would be a no-op anyway: a
@@ -143,7 +144,7 @@ static lifecycle, where the second ask is skipped.</p>
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

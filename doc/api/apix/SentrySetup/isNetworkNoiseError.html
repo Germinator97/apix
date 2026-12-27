@@ -55,7 +55,7 @@
     <section class="multi-line-signature">
       
 <span class="returntype"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span>
-<span class="name ">isNetworkNoiseError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="isNetworkNoiseError-param-event"><span class="type-annotation"><a href="https://pub.dev/documentation/sentry/10.8.0/sentry/SentryEvent-class.html">SentryEvent</a></span> <span class="parameter-name">event</span></span></li>
+<span class="name ">isNetworkNoiseError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="isNetworkNoiseError-param-event"><span class="type-annotation"><a href="https://pub.dev/documentation/sentry/10.10.0/sentry/SentryEvent-class.html">SentryEvent</a></span> <span class="parameter-name">event</span></span></li>
 </ol>)
 
       
@@ -71,6 +71,9 @@ package qualifier, so <code>HttpException</code>, <code>ClientException</code> a
 <code>TimeoutException</code> are indistinguishable by name from their <code>dart:io</code> /
 <code>dart:async</code> namesakes. Name matching alone silently discarded every
 server error ApiX reported.</p>
+<p>A <strong>certificate</strong> the device refused is reported, whichever type carries
+it: an expired certificate or an interception is not the network being
+unreliable, and nobody saw either while they were filtered.</p>
 <p>Everything else keeps the name-based matching below, so a genuine
 <code>dart:async</code> <code>TimeoutException</code> or <code>dart:io</code> <code>HttpException</code> is still
 filtered as before.</p>
@@ -90,20 +93,29 @@ filtered as before.</p>
     &#47;&#47; and no string is consulted: an ApiX NetworkException is transport
     &#47;&#47; noise, any other ApiException is a real error worth reporting.
     if (throwable is ApiException) {
-      if (throwable is NetworkException) return true;
+      if (throwable is NetworkException &amp;&amp; !_isCertificateError(throwable)) {
+        return true;
+      }
       continue;
     }
 
     final type = exception.type ?? &#39;&#39;;
     final value = exception.value ?? &#39;&#39;;
 
+    &#47;&#47; A certificate the device refused is not the network being the network:
+    &#47;&#47; it is an expired certificate, or someone in the middle.
+    if (value.contains(&#39;CERTIFICATE_VERIFY_FAILED&#39;)) continue;
+
     &#47;&#47; Filter by exception type
     if (_isNetworkExceptionType(type)) {
       return true;
     }
 
-    &#47;&#47; Filter by error message
-    if (_isNetworkErrorMessage(value)) {
+    &#47;&#47; Filter by error message, for the types whose name does not tell. Not
+    &#47;&#47; for any type: a `StateError(&#39;Connection closed before init&#39;)` is a bug
+    &#47;&#47; of the app, and its wording made it disappear.
+    if (_mayBeNetworkException(type, value) &amp;&amp;
+        _isNetworkErrorMessage(value)) {
       return true;
     }
   }
@@ -137,7 +149,7 @@ filtered as before.</p>
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

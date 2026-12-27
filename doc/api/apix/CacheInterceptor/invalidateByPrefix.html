@@ -76,6 +76,7 @@ await interceptor.invalidateByPrefix('GET:https://api.com/users');
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">Future&lt;int&gt; invalidateByPrefix(String prefix) async {
+  _generation++;
   return config.storage.removeByPrefix(prefix);
 }</code></pre>
 </section>
@@ -105,7 +106,7 @@ await interceptor.invalidateByPrefix('GET:https://api.com/users');
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

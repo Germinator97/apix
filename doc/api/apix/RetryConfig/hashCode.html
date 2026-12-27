@@ -111,6 +111,7 @@ int get hashCode =&gt;
     maxDelayMs.hashCode ^
     respectRetryAfter.hashCode ^
     jitter.hashCode ^
+    retryOnConnectionError.hashCode ^
     &#47;&#47; Hashed by content, and order-dependently, because `==` compares these
     &#47;&#47; element by element. `retryStatusCodes.hashCode` is the *identity* hash
     &#47;&#47; of the list, so two configs that compared equal had different hash
@@ -148,7 +149,7 @@ int get hashCode =&gt;
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

@@ -60,8 +60,8 @@
     </ol>
   </div>
 <span class="returntype">void</span>
-<span class="name ">onError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onError-param-err"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/DioException-class.html">DioException</a></span> <span class="parameter-name">err</span>, </span></li>
-<li><span class="parameter" id="onError-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/ErrorInterceptorHandler-class.html">ErrorInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
+<span class="name ">onError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onError-param-err"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/DioException-class.html">DioException</a></span> <span class="parameter-name">err</span>, </span></li>
+<li><span class="parameter" id="onError-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/ErrorInterceptorHandler-class.html">ErrorInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
 </ol>)
 
       <div class="features"><span class="feature">override</span></div>
@@ -84,15 +84,6 @@ void onError(
   try {
     final options = err.requestOptions;
     final strategy = _getStrategy(options);
-
-    &#47;&#47; A body the consumer&#39;s `responseValidator` refused is a business
-    &#47;&#47; failure, not a transport one. Answering it from storage would swap the
-    &#47;&#47; failure the caller must see for a stale success.
-    if (options.extra[ResponseValidatorInterceptor.validationFailedKey] ==
-        true) {
-      handler.next(err);
-      return;
-    }
 
     &#47;&#47; Only handle networkFirst and httpCacheAware fallback
     if (strategy != CacheStrategy.networkFirst &amp;&amp;
@@ -127,6 +118,11 @@ void onError(
         handler.resolve(revalidated);
         return;
       }
+    }
+
+    if (!_mayAnswerFromCache(err)) {
+      handler.next(err);
+      return;
     }
 
     &#47;&#47; Try to return cached response on network failure. An expired entry is
@@ -178,7 +174,7 @@ void onError(
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

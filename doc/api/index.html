@@ -97,14 +97,16 @@ final response = await client.get&lt;Map&lt;String, dynamic&gt;&gt;('/users');
 <hr>
 <h2 id="installation">Installation</h2>
 <pre class="language-yaml"><code class="language-yaml">dependencies:
-  apix: ^6.0.0
+  apix: ^6.1.0
 </code></pre>
 <pre class="language-bash"><code class="language-bash">flutter pub get
 </code></pre>
 <p><strong>Requires Flutter 3.44 or newer</strong> (Dart 3.12) — <code>sentry_flutter</code> 10's floor.
 Apps on an older Flutter stay on <code>apix: ^5.3.0</code>.</p>
 <h3 id="upgrading-from-5x-to-600">Upgrading from 5.x to 6.0.0</h3>
-<p>Only Sentry users are affected; nothing else in the API changed.</p>
+<p>Step 1 is for every app, Sentry or not: <code>sentry_flutter</code> is a dependency of apix.
+The others are for the apps that use <code>SentrySetup</code>; nothing else in the API
+changed.</p>
 <ol>
 <li>
 <p><strong>Flutter 3.44+.</strong> On iOS/macOS, <code>sentry_flutter</code> 10 builds with Swift
@@ -174,10 +176,7 @@ final client = ApiClientFactory.create(
   ),
   
   // 📊 Configurable logging
-  loggerConfig: const LoggerConfig(
-    level: LogLevel.info,
-    redactedHeaders: ['Authorization'],
-  ),
+  loggerConfig: const LoggerConfig(level: LogLevel.info),
   
   // 🐛 Error tracking (SentrySetup helper, Firebase Crashlytics)
   errorTrackingConfig: ErrorTrackingConfig(
@@ -258,8 +257,61 @@ restarts. Clear them where you clear the tokens.</p>
 <code>clearCache()</code>, <code>invalidateUrl()</code>, <code>invalidatePath()</code> — on the instance the
 client actually uses. It returns <code>null</code> when no <code>cacheConfig</code> was given.</p>
 </blockquote>
+<p><strong>Which servers receive the token</strong>: all of them, by default. A request whose path is a whole URL ignores <code>baseUrl</code> and still carries the token — to a CDN or a partner's API as well. <code>trustedHosts: const []</code> keeps it to the origin of <code>baseUrl</code>; add the other hosts that need it: <code>trustedHosts: const ['files.example.com', 'legacy.example.com:8443']</code>. A <code>401</code> from any other server no longer starts a refresh.</p>
 <p><strong>Refresh token queue</strong>: If multiple requests fail with 401, only one refresh is triggered and all requests wait then retry automatically. If refresh fails, <code>onAuthFailure</code> is called <strong>once</strong> (not per queued request).</p>
-<p><strong>Network resilience</strong>: When the refresh request itself fails with a connection or timeout error, the original request is rejected with <code>NetworkException</code> (typed: <code>ConnectionException</code>, <code>TimeoutException</code>) — <code>onAuthFailure</code> is <strong>not</strong> invoked, so a connectivity blip never logs the user out. Real auth failures (401/403 from the refresh endpoint) still trigger <code>AuthException</code> and call <code>onAuthFailure</code>.</p>
+<p><strong>When a failed refresh signs the user out</strong>: only when it says something about the session.</p>
+<table>
+<thead>
+<tr>
+<th>The refresh</th>
+<th>Session</th>
+<th>The waiting requests receive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>gets no answer (connection, timeout)</td>
+<td>kept</td>
+<td><code>ConnectionException</code>, <code>TimeoutException</code></td>
+</tr>
+<tr>
+<td>loses its connection once sent</td>
+<td>kept</td>
+<td><code>ApiException</code>, the <code>SocketException</code> in <code>originalError</code></td>
+</tr>
+<tr>
+<td>is answered <code>408</code>, <code>429</code> or <code>5xx</code></td>
+<td>kept</td>
+<td>that error: <code>ServerException</code>, <code>TooManyRequestsException</code>…</td>
+</tr>
+<tr>
+<td>is answered <code>400</code>, body not <code>invalid_grant</code> or unreadable</td>
+<td>kept</td>
+<td><code>ClientException</code></td>
+</tr>
+<tr>
+<td>is answered <code>400</code> with <code>{"error": "invalid_grant"}</code>, <code>401</code> or <code>403</code></td>
+<td>ended</td>
+<td><code>AuthException</code></td>
+</tr>
+<tr>
+<td>is answered any other status (<code>404</code>, <code>409</code>, <code>410</code>, <code>419</code>, <code>422</code>…)</td>
+<td>ended</td>
+<td><code>AuthException</code></td>
+</tr>
+<tr>
+<td>returns <code>false</code>, or throws something with no status</td>
+<td>ended</td>
+<td><code>AuthException</code></td>
+</tr>
+<tr>
+<td>cannot read or write the token storage</td>
+<td>ended</td>
+<td><code>TokenProviderException</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>onAuthFailure</code> is called when the session is ended, and only then. The same rules apply to <code>refreshEndpoint</code> and to <code>onRefresh</code> — provided your <code>onRefresh</code> lets its <code>DioException</code> out: turned into <code>false</code>, an outage signs the user out.</p>
 <p><strong>Token storage failures</strong>: Errors raised by your <code>TokenProvider</code> (corrupted keychain, missing entitlements, ...) surface as <code>TokenProviderException</code> — see <a href="#error-handling">Error Handling</a>.</p>
 <h4 id="when-the-keychain-deletes-your-users-session">When the keychain deletes your user's session</h4>
 <p><code>SecureStorageService</code> recovers from an entry it cannot decrypt — bytes that no
@@ -464,6 +516,7 @@ final order = await client.post&lt;Map&lt;String, dynamic&gt;&gt;(
 );
 </code></pre>
 <p><strong>Method-aware retry (idempotency)</strong>: retry only replays requests whose method is in <code>retryableMethods</code>, which defaults to the <strong>idempotent</strong> methods per RFC 7231 §4.2.2 (<code>GET, HEAD, OPTIONS, TRACE, PUT, DELETE</code>). <strong><code>POST</code> and <code>PATCH</code> are excluded by default</strong> — replaying them after a <code>5xx</code> that the server may already have committed (e.g. a gateway <code>502</code>/<code>504</code>) would duplicate the side effect (the same order placed twice). To retry a non-idempotent request that is provably safe to replay, opt in per request with <code>forceRetryKey</code> (or <code>RequestOptions.forceRetry()</code>); it overrides the method guard only.</p>
+<p><strong>No response (off by default)</strong>: a request that got no response is not retried, since it may have reached the server. For reads that reason does not hold: <code>retryOnConnectionError: true</code> also retries a <code>GET</code> or a <code>HEAD</code> whose connection failed or dropped — typically the first request after a pause, on a connection the server had closed. Never a write, not even with <code>forceRetryKey</code>; not a timeout; not a TLS failure.</p>
 <p><strong>Jitter (on by default)</strong>: a purely deterministic backoff makes every client
 that failed during the same outage second retry at exactly the same instants, so
 a server coming back up meets a synchronised spike. <code>jitter</code> spreads each delay
@@ -517,7 +570,7 @@ lifetime, and <code>forceRevalidate()</code> below to force a round trip.</p>
 </tr>
 <tr>
 <td><code>networkFirst</code></td>
-<td>Network first, fall back to cache on failure</td>
+<td>Network first, fall back to cache when no response came back, on a <code>5xx</code>, or on a <code>2xx</code> whose JSON cannot be read</td>
 <td><strong>Yes</strong>, on fallback — flagged</td>
 </tr>
 <tr>
@@ -537,7 +590,9 @@ lifetime, and <code>forceRevalidate()</code> below to force a round trip.</p>
 </tr>
 </tbody>
 </table>
-<p><code>networkFirst</code> is the default: configure nothing and you get fresh data.</p>
+<p><code>networkFirst</code> is the default: configure nothing and you get fresh data. Its
+fallback, like <code>httpCacheAware</code>'s, never hides an answer: a <code>4xx</code> and a
+cancellation reach you as exceptions, whatever is stored.</p>
 <h4 id="entries-are-scoped-to-whoever-asked--varyheaders">Entries are scoped to whoever asked — <code>varyHeaders</code></h4>
 <p><strong>Read this one even if you skip the rest of the section.</strong> A cache key used to
 describe <em>what</em> was requested and never <em>who</em> requested it, so two accounts on
@@ -700,8 +755,10 @@ no time on the network.</p>
 no active span, each request becomes a <strong>root span</strong>, which counts against
 your Sentry span quota.</li>
 <li><strong>Sampling is decided per trace, not per request.</strong> Sentry starts a new trace
-on navigation (with <code>SentryNavigatorObserver</code>) and when the app returns to
-the foreground; every request in between is traced, or none is.
+when the app returns to the foreground after 30 seconds, and only without a
+<code>SentryNavigatorObserver</code>; with one, on navigation, and only when it is created
+with <code>enableNewTraceOnNavigation: true</code> — <code>SentrySetup.navigatorObserver</code> is
+not. Every request in between is traced, or none is.
 <code>tracesSampleRate</code> sets the share of traces followed, not the share of
 requests in a trace.</li>
 <li><strong>static</strong> — a child of the transaction bound to the scope; without one,
@@ -782,17 +839,23 @@ unchanged:</p>
 channel available for reporting is the one that just failed, and routing it
 back would risk a loop.</p>
 <p>A request is also observed <strong>once</strong>, even when deduplication makes it travel
-the interceptor chain twice — so one cancelled request is one log line and one
-tracker event, not two.</p>
+the interceptor chain twice — so one failed request is one log line and one
+tracker event, not two. A request you cancelled is logged, and never
+sent to the tracker.</p>
 <h3 id="-logging">📊 Logging</h3>
 <pre class="language-dart"><code class="language-dart">final client = ApiClientFactory.create(
   baseUrl: 'https://api.example.com',
-  loggerConfig: const LoggerConfig(
-    level: LogLevel.info,
-    redactedHeaders: ['Authorization', 'Cookie'],
-  ),
+  loggerConfig: const LoggerConfig(level: LogLevel.info),
 );
 </code></pre>
+<p><code>Authorization</code>, <code>Proxy-Authorization</code>, <code>Cookie</code>, <code>Set-Cookie</code> and <code>X-Api-Key</code>
+are redacted, here and in the error tracker, and so are the headers your
+<code>AuthConfig</code> names (<code>headerName</code>, <code>refreshHeaders</code>). A <code>redactedHeaders</code> of your
+own replaces the default list, not the <code>AuthConfig</code> ones; an empty list turns
+redaction off.</p>
+<p>Query-parameter <strong>values</strong> are replaced by <code>[REDACTED]</code> in the logged address,
+and in what <code>MetricsConfig</code> reports; the names stay. Set <code>redactUrls: false</code> on
+either config to get the address as it was sent.</p>
 <table>
 <thead>
 <tr>
@@ -811,11 +874,11 @@ tracker event, not two.</p>
 </tr>
 <tr>
 <td><code>warn</code></td>
-<td>Warnings + errors</td>
+<td>Same as <code>error</code>: apix logs nothing at this level</td>
 </tr>
 <tr>
 <td><code>info</code></td>
-<td>Info + warnings + errors</td>
+<td>Requests, responses and errors</td>
 </tr>
 <tr>
 <td><code>trace</code></td>
@@ -881,7 +944,7 @@ await SentrySetup.init(
 );
 </code></pre>
 <p><strong>What <code>onError</code> receives</strong>: the <strong>typed <code>ApiException</code></strong> — <code>ServerException</code>, <code>NotFoundException</code>, <code>ConnectionException</code>, ... — not the underlying <code>DioException</code>. Trackers group issues by the exception's runtime type, so a single <code>DioException</code> for everything would file every 500, 404 and timeout under one issue. The original is still reachable through <code>(exception as ApiException).originalError</code>.</p>
-<p><strong>Network-noise filter</strong>: <code>SentrySetupOptions.filterNetworkNoise</code> (default <code>true</code>) drops transport-level noise before it reaches Sentry — <code>SocketException</code>, TLS handshake failures, and apix's own <code>NetworkException</code> subtypes (<code>TimeoutException</code>, <code>ConnectionException</code>). Every other <code>ApiException</code> — including <code>ClientException</code> and <code>ServerException</code> — is <strong>always reported</strong>: apix classifies its own errors by type hierarchy, never by type name, so a 5xx is never mistaken for a socket error that happens to share a class name.</p>
+<p><strong>Network-noise filter</strong>: <code>SentrySetupOptions.filterNetworkNoise</code> (default <code>true</code>) drops transport-level noise before it reaches Sentry — <code>SocketException</code>, dropped TLS handshakes, and apix's own <code>NetworkException</code> subtypes (<code>TimeoutException</code>, <code>ConnectionException</code>). A <strong>certificate</strong> the device refused is reported, and so is an error of your own whose message happens to mention a connection. Every other <code>ApiException</code> — including <code>ClientException</code> and <code>ServerException</code> — is <strong>always reported</strong>: apix classifies its own errors by type hierarchy, never by type name, so a 5xx is never mistaken for a socket error that happens to share a class name.</p>
 <table>
 <thead>
 <tr>
@@ -904,7 +967,7 @@ await SentrySetup.init(
 </tr>
 <tr>
 <td><code>redactedHeaders</code></td>
-<td>Headers to redact (Authorization, Cookie...)</td>
+<td>Headers to redact; same default as the logger's</td>
 </tr>
 <tr>
 <td><code>redactUrls</code></td>
@@ -1048,6 +1111,9 @@ triggered the replay, so <code>on ServerException catch</code> stopped matching.
 { "error": { "detail": "..." } }                   → "..."
 </code></pre>
 <p>Falls back to <code>"HTTP {statusCode}"</code> if no known field is found.</p>
+<p>It is the server's own text on a <code>5xx</code> too, which may be internal ("SQLSTATE…"):
+show <code>ClientException.message</code> to a user, and a sentence of yours for a
+<code>ServerException</code>.</p>
 <p>The body is read the same way <strong>whatever the request's <code>responseType</code></strong>: the
 JSON error of a <code>ResponseType.bytes</code> download, or of a <code>plain</code> call, gives its
 message and <code>code</code> too, provided its <code>Content-Type</code> is JSON and it is under
@@ -1059,6 +1125,7 @@ an <code>UnauthorizedException</code> — and still refreshes — with the text 
 <code>responseBody</code>, and only a <code>2xx</code> becomes a <code>ParsingException</code>.</p>
 <h3 id="exception-hierarchy">Exception Hierarchy</h3>
 <pre class="language-dart"><code>ApiException
+├── CancelledException (your CancelToken: usually the one to ignore)
 ├── NetworkException
 │   ├── TimeoutException
 │   └── ConnectionException
@@ -1812,7 +1879,7 @@ an error.</p>
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

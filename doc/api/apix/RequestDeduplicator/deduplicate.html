@@ -54,9 +54,9 @@
 
     <section class="multi-line-signature">
       
-<span class="returntype"><a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://pub.dev/documentation/dio/5.4.0/dio/Response-class.html">Response</a></span>&gt;</span></span>
-<span class="name ">deduplicate</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="deduplicate-param-options"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/RequestOptions-class.html">RequestOptions</a></span> <span class="parameter-name">options</span>, </span></li>
-<li><span class="parameter" id="deduplicate-param-execute"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://pub.dev/documentation/dio/5.4.0/dio/Response-class.html">Response</a></span>&gt;</span></span> <span class="parameter-name">execute</span>()</span></li>
+<span class="returntype"><a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://pub.dev/documentation/dio/5.11.1/dio/Response-class.html">Response</a></span>&gt;</span></span>
+<span class="name ">deduplicate</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="deduplicate-param-options"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/RequestOptions-class.html">RequestOptions</a></span> <span class="parameter-name">options</span>, </span></li>
+<li><span class="parameter" id="deduplicate-param-execute"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-async/Future-class.html">Future</a><span class="signature">&lt;<wbr><span class="type-parameter"><a href="https://pub.dev/documentation/dio/5.11.1/dio/Response-class.html">Response</a></span>&gt;</span></span> <span class="parameter-name">execute</span>()</span></li>
 </ol>)
 
       
@@ -66,7 +66,8 @@
 <section class="desc markdown">
   <p>Deduplicates the request if an identical one is already in flight.</p>
 <p>Returns the response from the original request if deduplicated,
-or executes <code>execute</code> if this is the first request.</p>
+or executes <code>execute</code> if this is the first request — or if the original
+one was cancelled by its own caller while this one still wants an answer.</p>
 </section>
 
 
@@ -79,12 +80,22 @@ or executes <code>execute</code> if this is the first request.</p>
 ) async {
   final key = generateKey(options);
 
-  &#47;&#47; Check if there&#39;s already a pending request
-  if (_pending.containsKey(key)) {
-    final pending = _pending[key]!;
+  &#47;&#47; Join a pending request, for as long as there is one.
+  &#47;&#47;
+  &#47;&#47; A loop because joining can end without an answer: the caller running the
+  &#47;&#47; request may cancel it, and that says nothing about what this one wants.
+  &#47;&#47; The first waiter to resume finds the slot empty and takes it, so the
+  &#47;&#47; others join it on their next turn — one new request, not one each.
+  for (var pending = _pending[key];
+      pending != null;
+      pending = _pending[key]) {
     pending.waiterCount++;
     try {
       return await pending.completer.future;
+    } on DioException catch (e) {
+      final withdrawnByOther = e.type == DioExceptionType.cancel &amp;&amp;
+          !(options.cancelToken?.isCancelled ?? false);
+      if (!withdrawnByOther) rethrow;
     } finally {
       pending.waiterCount--;
     }
@@ -155,7 +166,7 @@ or executes <code>execute</code> if this is the first request.</p>
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

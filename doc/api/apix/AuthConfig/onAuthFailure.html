@@ -62,13 +62,9 @@
       </section>
       
 <section class="desc markdown">
-  <p>Callback invoked when token refresh fails.</p>
-<p>Called when the refresh cannot complete, regardless of the reason:</p>
-<ul>
-<li>Refresh token is null or expired</li>
-<li>Refresh endpoint returns an error</li>
-<li>Network error during refresh</li>
-</ul>
+  <p>Callback invoked when a token refresh ends the session.</p>
+<p>Not called when the server could not answer; <a href="../../apix/OnAuthFailureCallback.html">OnAuthFailureCallback</a> has
+the exact list.</p>
 <p>Use this to clear stored tokens and redirect the user to login.
 Called once per refresh attempt, even if multiple requests were queued.</p>
 </section>
@@ -105,7 +101,7 @@ Called once per refresh attempt, even if multiple requests were queued.</p>
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

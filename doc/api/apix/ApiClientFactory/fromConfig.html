@@ -66,7 +66,7 @@
 <li><span class="parameter" id="fromConfig-param-errorTrackingConfig"><span class="type-annotation"><a href="../../apix/ErrorTrackingConfig-class.html">ErrorTrackingConfig</a>?</span> <span class="parameter-name">errorTrackingConfig</span>, </span></li>
 <li><span class="parameter" id="fromConfig-param-metricsConfig"><span class="type-annotation"><a href="../../apix/MetricsConfig-class.html">MetricsConfig</a>?</span> <span class="parameter-name">metricsConfig</span>, </span></li>
 <li><span class="parameter" id="fromConfig-param-tracingConfig"><span class="type-annotation"><a href="../../apix/TracingConfig-class.html">TracingConfig</a>?</span> <span class="parameter-name">tracingConfig</span>, </span></li>
-<li><span class="parameter" id="fromConfig-param-httpClientAdapter"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/HttpClientAdapter-class.html">HttpClientAdapter</a>?</span> <span class="parameter-name">httpClientAdapter</span>, </span></li>
+<li><span class="parameter" id="fromConfig-param-httpClientAdapter"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/HttpClientAdapter-class.html">HttpClientAdapter</a>?</span> <span class="parameter-name">httpClientAdapter</span>, </span></li>
 </ol>})
 
       
@@ -198,13 +198,23 @@ final client = ApiClientFactory.fromConfig(config);
 
   &#47;&#47; Add logger interceptor if configured
   if (loggerConfig != null) {
-    dio.interceptors.add(LoggerInterceptor(config: loggerConfig));
+    dio.interceptors.add(LoggerInterceptor(
+      config: loggerConfig.copyWith(
+        redactedHeaders:
+            _withCredentialHeaders(loggerConfig.redactedHeaders, authConfig),
+      ),
+    ));
   }
 
   &#47;&#47; Add error tracking interceptor if configured
   if (errorTrackingConfig != null) {
-    dio.interceptors
-        .add(ErrorTrackingInterceptor(config: errorTrackingConfig));
+    dio.interceptors.add(ErrorTrackingInterceptor(
+      config: errorTrackingConfig.copyWith(
+        redactedHeaders: _withCredentialHeaders(
+            errorTrackingConfig.redactedHeaders, authConfig),
+      ),
+      errorCodeKey: config.errorCodeKey,
+    ));
   }
 
   &#47;&#47; Add metrics interceptor if configured
@@ -255,7 +265,7 @@ final client = ApiClientFactory.fromConfig(config);
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

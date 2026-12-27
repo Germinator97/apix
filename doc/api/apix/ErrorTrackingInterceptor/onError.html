@@ -60,8 +60,8 @@
     </ol>
   </div>
 <span class="returntype">void</span>
-<span class="name ">onError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onError-param-err"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/DioException-class.html">DioException</a></span> <span class="parameter-name">err</span>, </span></li>
-<li><span class="parameter" id="onError-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/ErrorInterceptorHandler-class.html">ErrorInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
+<span class="name ">onError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onError-param-err"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/DioException-class.html">DioException</a></span> <span class="parameter-name">err</span>, </span></li>
+<li><span class="parameter" id="onError-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/ErrorInterceptorHandler-class.html">ErrorInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
 </ol>)
 
       <div class="features"><span class="feature">override</span></div>
@@ -89,11 +89,15 @@ void onError(
     return;
   }
 
-  if (config.enabled &amp;&amp; config.onError != null) {
+  &#47;&#47; A cancellation is the caller changing their mind: a search field cancels
+  &#47;&#47; on every keystroke, and each one was filed as an error.
+  if (config.enabled &amp;&amp;
+      config.onError != null &amp;&amp;
+      err.type != DioExceptionType.cancel) {
     final statusCode = err.response?.statusCode;
 
     &#47;&#47; For HTTP errors (badResponse), only capture status codes in captureStatusCodes.
-    &#47;&#47; Non-HTTP errors (timeout, connection, unknown) are always captured.
+    &#47;&#47; Every other failure (timeout, connection, unknown) is captured.
     if (err.type != DioExceptionType.badResponse ||
         (statusCode != null &amp;&amp;
             config.captureStatusCodes.contains(statusCode))) {
@@ -129,7 +133,7 @@ void onError(
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

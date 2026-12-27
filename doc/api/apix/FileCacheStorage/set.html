@@ -92,7 +92,8 @@ Future&lt;void&gt; set(String key, CacheEntry entry) async {
   &#47;&#47; writes to the same key off each other&#39;s temporary file.
   final digest = file.uri.pathSegments.last.replaceAll(&#39;.json&#39;, &#39;&#39;);
   final temp = File(
-    &#39;${directory.path}${Platform.pathSeparator}$digest.${_writeCounter++}.tmp&#39;,
+    &#39;${directory.path}${Platform.pathSeparator}&#39;
+    &#39;$digest.$_writerId-${_writeCounter++}.tmp&#39;,
   );
   await temp.writeAsString(payload, flush: true);
   await temp.rename(file.path);
@@ -130,7 +131,7 @@ Future&lt;void&gt; set(String key, CacheEntry entry) async {
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

@@ -60,8 +60,8 @@
     </ol>
   </div>
 <span class="returntype">void</span>
-<span class="name ">onError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onError-param-err"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/DioException-class.html">DioException</a></span> <span class="parameter-name">err</span>, </span></li>
-<li><span class="parameter" id="onError-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/ErrorInterceptorHandler-class.html">ErrorInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
+<span class="name ">onError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onError-param-err"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/DioException-class.html">DioException</a></span> <span class="parameter-name">err</span>, </span></li>
+<li><span class="parameter" id="onError-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/ErrorInterceptorHandler-class.html">ErrorInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
 </ol>)
 
       <div class="features"><span class="feature">override</span></div>
@@ -89,41 +89,7 @@ void onError(
     return;
   }
 
-  if (config.enabled) {
-    final requestId = err.requestOptions.extra[&#39;_metrics_request_id&#39;];
-    if (requestId != null) {
-      final metrics = _completeMetrics(
-        requestId: requestId as String,
-        statusCode: err.response?.statusCode,
-        success: false,
-        error: err.message ?? err.error?.toString(),
-        errorType: err.type.name,
-        requestSize: _getRequestSize(err.requestOptions),
-        responseSize:
-            err.response != null ? _getResponseSize(err.response!) : null,
-      );
-
-      if (metrics != null) {
-        guardObserver(() =&gt; config.onMetrics?.call(metrics));
-      }
-
-      _emitBreadcrumb(
-        type: BreadcrumbType.error,
-        message:
-            &#39;✖ ${err.requestOptions.method} ${err.requestOptions.path} [${err.type.name}]&#39;,
-        data: {
-          &#39;method&#39;: err.requestOptions.method,
-          &#39;url&#39;: err.requestOptions.uri.toString(),
-          &#39;error_type&#39;: err.type.name,
-          if (err.response?.statusCode != null)
-            &#39;status_code&#39;: err.response!.statusCode,
-          if (err.message != null) &#39;error&#39;: err.message,
-          if (metrics != null) &#39;duration_ms&#39;: metrics.durationMs,
-        },
-      );
-    }
-  }
-
+  _recordError(err, err.requestOptions);
   handler.next(err);
 }</code></pre>
 </section>
@@ -153,7 +119,7 @@ void onError(
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

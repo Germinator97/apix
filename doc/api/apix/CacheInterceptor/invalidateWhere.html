@@ -77,6 +77,7 @@ await interceptor.invalidateWhere((key) =&gt; key.contains('/users'));
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">Future&lt;int&gt; invalidateWhere(bool Function(String key) predicate) async {
+  _generation++;
   return config.storage.removeWhere(predicate);
 }</code></pre>
 </section>
@@ -106,7 +107,7 @@ await interceptor.invalidateWhere((key) =&gt; key.contains('/users'));
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

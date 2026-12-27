@@ -62,7 +62,12 @@
       </section>
       
 <section class="desc markdown">
-  <p>Headers to redact from logs (e.g., Authorization).</p>
+  <p>Headers whose value is replaced by <code>[REDACTED]</code>, whatever their case.</p>
+<p>Defaults to <code>Authorization</code>, <code>Proxy-Authorization</code>, <code>Cookie</code>, <code>Set-Cookie</code>
+and <code>X-Api-Key</code>; a list given here replaces that one. <code>ApiClientFactory</code>
+adds the headers it is told carry a credential — <code>AuthConfig.headerName</code>
+and the names in <code>AuthConfig.refreshHeaders</code>. An empty list redacts
+nothing, those included.</p>
 </section>
 
       
@@ -97,7 +102,7 @@
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

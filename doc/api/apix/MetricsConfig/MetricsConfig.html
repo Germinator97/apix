@@ -59,6 +59,7 @@
 <li><span class="parameter" id="param-onBreadcrumb"><span class="type-annotation"><a href="../../apix/BreadcrumbHandler.html">BreadcrumbHandler</a>?</span> <span class="parameter-name">onBreadcrumb</span>, </span></li>
 <li><span class="parameter" id="param-trackRequestSize"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">trackRequestSize</span> = <span class="default-value">false</span>, </span></li>
 <li><span class="parameter" id="param-trackResponseSize"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">trackResponseSize</span> = <span class="default-value">false</span>, </span></li>
+<li><span class="parameter" id="param-redactUrls"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">redactUrls</span> = <span class="default-value">true</span>, </span></li>
 <li><span class="parameter" id="param-requestIdGenerator"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span> <span class="parameter-name">requestIdGenerator</span>()?, </span></li>
 </ol>})
     </section>
@@ -74,6 +75,7 @@
   this.onBreadcrumb,
   this.trackRequestSize = false,
   this.trackResponseSize = false,
+  this.redactUrls = true,
   this.requestIdGenerator,
 });</code></pre>
 </section>
@@ -103,7 +105,7 @@
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

@@ -60,8 +60,8 @@
     </ol>
   </div>
 <span class="returntype">void</span>
-<span class="name ">onResponse</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onResponse-param-response"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/Response-class.html">Response</a></span> <span class="parameter-name">response</span>, </span></li>
-<li><span class="parameter" id="onResponse-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/ResponseInterceptorHandler-class.html">ResponseInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
+<span class="name ">onResponse</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onResponse-param-response"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/Response-class.html">Response</a></span> <span class="parameter-name">response</span>, </span></li>
+<li><span class="parameter" id="onResponse-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/ResponseInterceptorHandler-class.html">ResponseInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
 </ol>)
 
       <div class="features"><span class="feature">override</span></div>
@@ -115,16 +115,6 @@ void onResponse(
       }
     }
 
-    &#47;&#47; Check Cache-Control headers for httpCacheAware
-    if (strategy == CacheStrategy.httpCacheAware) {
-      final cacheControl = _parseCacheControl(response.headers);
-      if (cacheControl.noStore) {
-        &#47;&#47; Don&#39;t cache this response
-        handler.next(response);
-        return;
-      }
-    }
-
     &#47;&#47; Cache successful responses
     if (_shouldStore(strategy) &amp;&amp; _shouldCacheResponse(response)) {
       await _cacheResponse(cacheKey, response, strategy: strategy);
@@ -164,7 +154,7 @@ void onResponse(
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

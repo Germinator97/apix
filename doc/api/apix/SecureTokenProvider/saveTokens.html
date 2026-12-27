@@ -78,8 +78,12 @@
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">@override
 Future&lt;void&gt; saveTokens(String accessToken, String refreshToken) async {
-  await _storage.write(accessTokenKey, accessToken);
+  &#47;&#47; The refresh token first. Killed in between, the app restarts on an old
+  &#47;&#47; access token and a good refresh token, which one refresh repairs; the
+  &#47;&#47; other way round it kept a refresh token the server had already rotated,
+  &#47;&#47; and the session was lost when the access token expired.
   await _storage.write(refreshTokenKey, refreshToken);
+  await _storage.write(accessTokenKey, accessToken);
 }</code></pre>
 </section>
 
@@ -108,7 +112,7 @@ Future&lt;void&gt; saveTokens(String accessToken, String refreshToken) async {
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

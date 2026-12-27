@@ -64,7 +64,9 @@
     
 <section class="desc markdown">
   <p>Invalidates a specific cache entry by its exact key.</p>
-<p>Returns true if the entry existed and was removed.</p>
+<p>Returns true if the entry existed and was removed, expired or not: an
+expired one is still what the offline fallback serves, and
+<a href="../../apix/CacheStorage/has.html">CacheStorage.has</a> does not see it.</p>
 </section>
 
 
@@ -72,11 +74,8 @@
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">Future&lt;bool&gt; invalidate(String key) async {
-  final existed = await config.storage.has(key);
-  if (existed) {
-    await config.storage.remove(key);
-  }
-  return existed;
+  _generation++;
+  return await config.storage.removeWhere((stored) =&gt; stored == key) &gt; 0;
 }</code></pre>
 </section>
 
@@ -105,7 +104,7 @@
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

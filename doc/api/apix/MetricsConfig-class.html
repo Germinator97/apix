@@ -64,7 +64,7 @@
     <h2>Constructors</h2>
     <dl class="constructor-summary-list">
         <dt id="MetricsConfig.new" class="callable">
-          <span class="name"><a href="../apix/MetricsConfig/MetricsConfig.html">MetricsConfig</a></span><span class="signature">({<span class="parameter" id="param-enabled"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">enabled</span> = <span class="default-value">true</span>, </span><span class="parameter" id="param-onMetrics"><span class="type-annotation"><a href="../apix/MetricsHandler.html">MetricsHandler</a>?</span> <span class="parameter-name">onMetrics</span>, </span><span class="parameter" id="param-onBreadcrumb"><span class="type-annotation"><a href="../apix/BreadcrumbHandler.html">BreadcrumbHandler</a>?</span> <span class="parameter-name">onBreadcrumb</span>, </span><span class="parameter" id="param-trackRequestSize"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">trackRequestSize</span> = <span class="default-value">false</span>, </span><span class="parameter" id="param-trackResponseSize"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">trackResponseSize</span> = <span class="default-value">false</span>, </span><span class="parameter" id="param-requestIdGenerator"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span> <span class="parameter-name">requestIdGenerator</span>()?</span>})</span>
+          <span class="name"><a href="../apix/MetricsConfig/MetricsConfig.html">MetricsConfig</a></span><span class="signature">({<span class="parameter" id="param-enabled"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">enabled</span> = <span class="default-value">true</span>, </span><span class="parameter" id="param-onMetrics"><span class="type-annotation"><a href="../apix/MetricsHandler.html">MetricsHandler</a>?</span> <span class="parameter-name">onMetrics</span>, </span><span class="parameter" id="param-onBreadcrumb"><span class="type-annotation"><a href="../apix/BreadcrumbHandler.html">BreadcrumbHandler</a>?</span> <span class="parameter-name">onBreadcrumb</span>, </span><span class="parameter" id="param-trackRequestSize"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">trackRequestSize</span> = <span class="default-value">false</span>, </span><span class="parameter" id="param-trackResponseSize"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">trackResponseSize</span> = <span class="default-value">false</span>, </span><span class="parameter" id="param-redactUrls"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span> <span class="parameter-name">redactUrls</span> = <span class="default-value">true</span>, </span><span class="parameter" id="param-requestIdGenerator"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span> <span class="parameter-name">requestIdGenerator</span>()?</span>})</span>
         </dt>
         <dd>
           
@@ -133,6 +133,20 @@
 
 </dd>
 
+        <dt id="redactUrls" class="property">
+  <span class="name"><a href="../apix/MetricsConfig/redactUrls.html">redactUrls</a></span>
+  <span class="signature">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/bool-class.html">bool</a></span>
+  
+
+</dt>
+<dd>
+  Whether query-parameter <strong>values</strong> and <code>user:password@</code> are replaced by
+<code>[REDACTED]</code> in the URL, the path and the error of every metric and
+breadcrumb. Names are kept.
+  <div class="features"><span class="feature">final</span></div>
+
+</dd>
+
         <dt id="requestIdGenerator" class="property">
   <span class="name"><a href="../apix/MetricsConfig/requestIdGenerator.html">requestIdGenerator</a></span>
   <span class="signature">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a> Function<span class="signature">()</span>?</span>
@@ -188,7 +202,7 @@
 
     
   <section
-      class="summary offset-anchor inherited"
+      class="summary offset-anchor"
       id="instance-methods">
     <h2>Methods</h2>
     <dl class="callables">
@@ -202,6 +216,46 @@
 <dd class="inherited">
   Invoked when a nonexistent method or property is accessed.
   <div class="features"><span class="feature">inherited</span></div>
+
+</dd>
+
+        <dt id="renderError" class="callable">
+  <span class="name"><a href="../apix/MetricsConfig/renderError.html">renderError</a></span><span class="signature">(<wbr><span class="parameter" id="renderError-param-message"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span> <span class="parameter-name">message</span></span>)
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Renders the message of an error, which may quote the address.
+  
+
+</dd>
+
+        <dt id="renderPath" class="callable">
+  <span class="name"><a href="../apix/MetricsConfig/renderPath.html">renderPath</a></span><span class="signature">(<wbr><span class="parameter" id="renderPath-param-path"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span> <span class="parameter-name">path</span></span>)
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Renders <code>path</code>, a <code>RequestOptions.path</code>, which may hold a query or be a
+whole URL.
+  
+
+</dd>
+
+        <dt id="renderUrl" class="callable">
+  <span class="name"><a href="../apix/MetricsConfig/renderUrl.html">renderUrl</a></span><span class="signature">(<wbr><span class="parameter" id="renderUrl-param-uri"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/Uri-class.html">Uri</a></span> <span class="parameter-name">uri</span></span>)
+    <span class="returntype parameter">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span>
+  </span>
+  
+
+</dt>
+<dd>
+  Renders <code>uri</code> as it should appear in a metric.
+  
 
 </dd>
 
@@ -268,7 +322,7 @@
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

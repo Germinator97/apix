@@ -64,7 +64,8 @@
   <p>Key used to force retry of a request whose method is not in
 <a href="../apix/RetryConfig/retryableMethods.html">RetryConfig.retryableMethods</a> (e.g. an idempotency-key-protected POST).</p>
 <p>Overrides the method guard only. It never overrides the no-response
-(network) guard, the status-code guard, or <a href="../apix/RetryConfig/maxAttempts.html">RetryConfig.maxAttempts</a>, and
+(network) guard — <code>RetryConfig.retryOnConnectionError</code> stays limited to
+<code>GET</code> and <code>HEAD</code> —, the status-code guard, or <a href="../apix/RetryConfig/maxAttempts.html">RetryConfig.maxAttempts</a>, and
 <a href="../apix/noRetryKey-constant.html">noRetryKey</a> still takes precedence over it.</p>
 </section>
 
@@ -99,7 +100,7 @@
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

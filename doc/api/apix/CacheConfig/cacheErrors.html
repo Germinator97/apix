@@ -63,6 +63,9 @@
       
 <section class="desc markdown">
   <p>Whether to cache error responses.</p>
+<p>Only the ones dio hands over as responses, so this needs a
+<code>validateStatus</code> that accepts them, on the call or on <code>client.dio</code>. With
+dio's default a <code>4xx</code> is thrown, and an exception is never cached.</p>
 </section>
 
       
@@ -97,7 +100,7 @@
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

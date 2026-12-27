@@ -70,8 +70,9 @@
   <p>Whether this body was served from the cache <strong>past its TTL</strong>.</p>
 <p>True in the two situations where apix knowingly hands back expired data:
 <code>cacheFirst</code> serving instantly while it revalidates behind, and
-<code>networkFirst</code> / <code>httpCacheAware</code> falling back to cache after a network
-failure. Both are useful; both are lies if the caller can't tell.</p>
+<code>networkFirst</code> / <code>httpCacheAware</code> falling back to cache when no response
+came back or the server answered 5xx. Both are useful; both are lies if
+the caller can't tell.</p>
 <p>Surface it — "showing data from earlier, refreshing…" — anywhere the
 value's age changes what the user should do with it. On a stock level, a
 quota or a status, treat it as mandatory.</p>
@@ -102,7 +103,7 @@ quota or a status, treat it as mandatory.</p>
     <li class="self-crumb">isStale property</li>
 </ol>
 
-  <h5>CacheResponseExtension extension on <a href="https://pub.dev/documentation/dio/5.4.0/dio/Response-class.html">Response</a></h5>
+  <h5>CacheResponseExtension extension on <a href="https://pub.dev/documentation/dio/5.11.1/dio/Response-class.html">Response</a></h5>
   <div id="dartdoc-sidebar-left-content"></div>
 </div><!--/.sidebar-offcanvas-->
 <div id="dartdoc-sidebar-right" class="sidebar sidebar-offcanvas-right">
@@ -111,7 +112,7 @@ quota or a status, treat it as mandatory.</p>
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

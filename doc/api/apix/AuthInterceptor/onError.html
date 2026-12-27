@@ -60,8 +60,8 @@
     </ol>
   </div>
 <span class="returntype">void</span>
-<span class="name ">onError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onError-param-err"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/DioException-class.html">DioException</a></span> <span class="parameter-name">err</span>, </span></li>
-<li><span class="parameter" id="onError-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/ErrorInterceptorHandler-class.html">ErrorInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
+<span class="name ">onError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onError-param-err"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/DioException-class.html">DioException</a></span> <span class="parameter-name">err</span>, </span></li>
+<li><span class="parameter" id="onError-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/ErrorInterceptorHandler-class.html">ErrorInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
 </ol>)
 
       <div class="features"><span class="feature">override</span></div>
@@ -102,9 +102,12 @@ void onError(
 ) async {
   try {
     &#47;&#47; Never attempt refresh for refresh requests themselves (prevents deadlock)
-    &#47;&#47; or auth-retried requests (prevents infinite loop)
+    &#47;&#47; or auth-retried requests (prevents infinite loop), nor for a server the
+    &#47;&#47; token was not sent to: its 401 says nothing about the token.
     if (err.requestOptions.extra[isRefreshRequestKey] == true ||
-        err.requestOptions.extra[isAuthRetryKey] == true) {
+        err.requestOptions.extra[isAuthRetryKey] == true ||
+        _isInsideRefresh ||
+        !_isTrusted(err.requestOptions)) {
       handler.next(err);
       return;
     }
@@ -117,6 +120,24 @@ void onError(
     if (statusCode != null &amp;&amp;
         config.shouldRefresh(statusCode) &amp;&amp;
         canRefresh) {
+      &#47;&#47; Another request may have renewed the token while this one was on its
+      &#47;&#47; way back. Replaying is then enough: a second refresh would, on a
+      &#47;&#47; backend that revokes the previous token at each refresh, break the
+      &#47;&#47; replay of the request that asked for the first.
+      if (await _tokenChangedSince(err.requestOptions)) {
+        try {
+          handler.resolve(await _retryRequest(err.requestOptions));
+          return;
+        } on DioException catch (e) {
+          &#47;&#47; The newer token is refused too: this request has not had a
+          &#47;&#47; refresh of its own yet, so it still gets one.
+          if (!config.shouldRefresh(e.response?.statusCode ?? 0)) {
+            handler.next(e);
+            return;
+          }
+        }
+      }
+
       &#47;&#47; Wait for refresh and retry
       final outcome = await _handleRefresh();
 
@@ -131,15 +152,29 @@ void onError(
             handler.next(e);
             return;
           }
-        case _RefreshNetworkFailure(exception: final networkException):
-          &#47;&#47; Refresh hit a network error — propagate as-is, do NOT log the
-          &#47;&#47; user out. onAuthFailure was already skipped in _handleRefresh.
+        case _RefreshUnavailable(exception: final unavailable):
+          &#47;&#47; The refresh could not be answered: its own exception reaches the
+          &#47;&#47; caller and the session stays. onAuthFailure was already skipped.
           handler.next(
             DioException(
               requestOptions: err.requestOptions,
               response: err.response,
-              message: networkException.message,
-              error: networkException,
+              message: unavailable.message,
+              error: unavailable,
+              type: DioExceptionType.unknown,
+            ),
+          );
+          return;
+        case _RefreshAbandoned():
+          &#47;&#47; The session this request belongs to is over; the one that may
+          &#47;&#47; have replaced it has nothing to do with it.
+          const ended = AuthException(&#39;Session changed during token refresh&#39;);
+          handler.next(
+            DioException(
+              requestOptions: err.requestOptions,
+              response: err.response,
+              message: ended.message,
+              error: ended,
               type: DioExceptionType.unknown,
             ),
           );
@@ -207,7 +242,7 @@ void onError(
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

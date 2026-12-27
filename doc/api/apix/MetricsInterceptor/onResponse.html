@@ -60,8 +60,8 @@
     </ol>
   </div>
 <span class="returntype">void</span>
-<span class="name ">onResponse</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onResponse-param-response"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/Response-class.html">Response</a></span> <span class="parameter-name">response</span>, </span></li>
-<li><span class="parameter" id="onResponse-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/ResponseInterceptorHandler-class.html">ResponseInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
+<span class="name ">onResponse</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onResponse-param-response"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/Response-class.html">Response</a></span> <span class="parameter-name">response</span>, </span></li>
+<li><span class="parameter" id="onResponse-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/ResponseInterceptorHandler-class.html">ResponseInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
 </ol>)
 
       <div class="features"><span class="feature">override</span></div>
@@ -99,10 +99,10 @@ void onResponse(
       _emitBreadcrumb(
         type: BreadcrumbType.response,
         message:
-            &#39;← ${response.requestOptions.method} ${response.requestOptions.path} [${response.statusCode}]&#39;,
+            &#39;← ${response.requestOptions.method} ${config.renderPath(response.requestOptions.path)} [${response.statusCode}]&#39;,
         data: {
           &#39;method&#39;: response.requestOptions.method,
-          &#39;url&#39;: response.requestOptions.uri.toString(),
+          &#39;url&#39;: config.renderUrl(response.requestOptions.uri),
           &#39;status_code&#39;: response.statusCode,
           if (metrics != null) &#39;duration_ms&#39;: metrics.durationMs,
         },
@@ -139,7 +139,7 @@ void onResponse(
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

@@ -60,8 +60,8 @@
     </ol>
   </div>
 <span class="returntype">void</span>
-<span class="name ">onError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onError-param-err"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/DioException-class.html">DioException</a></span> <span class="parameter-name">err</span>, </span></li>
-<li><span class="parameter" id="onError-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.4.0/dio/ErrorInterceptorHandler-class.html">ErrorInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
+<span class="name ">onError</span>(<wbr><ol class="parameter-list single-line"> <li><span class="parameter" id="onError-param-err"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/DioException-class.html">DioException</a></span> <span class="parameter-name">err</span>, </span></li>
+<li><span class="parameter" id="onError-param-handler"><span class="type-annotation"><a href="https://pub.dev/documentation/dio/5.11.1/dio/ErrorInterceptorHandler-class.html">ErrorInterceptorHandler</a></span> <span class="parameter-name">handler</span></span></li>
 </ol>)
 
       <div class="features"><span class="feature">override</span></div>
@@ -92,9 +92,13 @@ void onError(
     }
 
     &#47;&#47; Check if we should retry based on status code.
-    &#47;&#47; A null status code means no response was received (network error);
-    &#47;&#47; such requests are never retried, as they may have reached the server.
-    if (statusCode == null || !config.shouldRetry(statusCode)) {
+    &#47;&#47; A null status code means no response was received (network error): the
+    &#47;&#47; request may have reached the server, so it is only repeated when that
+    &#47;&#47; is harmless and asked for — see [RetryConfig.retryOnConnectionError].
+    final isRetryable = statusCode == null
+        ? _isRepeatableConnectionFailure(err)
+        : config.shouldRetry(statusCode);
+    if (!isRetryable) {
       handler.next(err);
       return;
     }
@@ -137,10 +141,24 @@ void onError(
       }
     }
 
-    await Future&lt;void&gt;.delayed(delay);
+    await _wait(delay, requestOptions.cancelToken);
+
+    &#47;&#47; Cancelled meanwhile: nothing to replay, and nobody is waiting.
+    final cancelled = requestOptions.cancelToken?.cancelError;
+    if (cancelled != null) {
+      handler.next(DioException(
+        requestOptions: requestOptions,
+        type: DioExceptionType.cancel,
+        error: cancelled.error,
+        message: cancelled.message,
+        stackTrace: cancelled.stackTrace,
+      ));
+      return;
+    }
 
     &#47;&#47; Increment attempt count for the retry
     _setAttemptCount(requestOptions, currentAttempt + 1);
+    requestOptions.extra[_replayKey] = true;
 
     &#47;&#47; Retry the request
     try {
@@ -202,7 +220,7 @@ void onError(
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>

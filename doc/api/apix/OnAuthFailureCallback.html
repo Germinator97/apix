@@ -59,13 +59,26 @@
 
     
 <section class="desc markdown">
-  <p>Callback invoked when token refresh fails.</p>
-<p>Called for both simplified and legacy refresh flows when the refresh
-cannot complete (network error, invalid refresh token, server rejection, etc.).</p>
+  <p>Callback invoked when a token refresh ends the session.</p>
+<p>Called, for both the simplified and the legacy flow, when the refresh:</p>
+<ul>
+<li>is answered <code>401</code>, <code>403</code>, or <code>400</code> with the OAuth error <code>invalid_grant</code>
+(<code>{"error": "invalid_grant"}</code>);</li>
+<li>is answered any other status not listed below — <code>404</code>, <code>409</code>, <code>410</code>,
+<code>419</code>, <code>422</code>…;</li>
+<li>returned <code>false</code>, or had no refresh token to send;</li>
+<li>failed on the token storage, or with an exception that carries no status.</li>
+</ul>
+<p><strong>Not called</strong> when the server could not answer: no connection, a timeout,
+<code>408</code>, <code>429</code>, <code>5xx</code>, or a <code>400</code> whose body is not <code>invalid_grant</code> — one that
+cannot be read included. The tokens are left alone and the waiting requests
+fail with the refresh's own exception: <code>ServerException</code>,
+<code>TooManyRequestsException</code>, <code>ConnectionException</code>…</p>
 <p>The <code>error</code> parameter contains the reason for the failure, which can be:</p>
 <ul>
-<li>A <a href="https://pub.dev/documentation/dio/5.4.0/dio/DioException-class.html">DioException</a> if the refresh HTTP call failed</li>
-<li>A <a href="https://api.flutter.dev/flutter/dart-core/TypeError-class.html">TypeError</a> or other exception if the <a href="../apix/OnTokenRefreshedCallback.html">OnTokenRefreshedCallback</a> threw</li>
+<li>A <a href="https://pub.dev/documentation/dio/5.11.1/dio/DioException-class.html">DioException</a> if the refresh HTTP call failed</li>
+<li>A <code>TokenProviderException</code> if the storage or the
+<a href="../apix/OnTokenRefreshedCallback.html">OnTokenRefreshedCallback</a> threw</li>
 <li><code>null</code> if the refresh token was missing or the refresh returned <code>false</code></li>
 </ul>
 <p>Use this to clear stored tokens, redirect to login, or log the user out.</p>
@@ -108,7 +121,7 @@ cannot complete (network error, invalid refresh token, server rejection, etc.).<
 <footer>
   <span class="no-break">
     apix
-      6.0.0
+      6.1.0
   </span>
   
 </footer>
