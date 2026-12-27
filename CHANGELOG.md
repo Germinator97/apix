@@ -17,6 +17,14 @@
 * `CacheFailure.toString()` no longer prints the query values of the request;
   `CacheFailure.key` still has them.
 
+### Docs
+
+* README: keeping the tokens when `validateCertificate` refuses the server of a
+  refresh, and checking a certificate before anything is sent, which
+  `validateCertificate` does not do.
+* README: cancel the requests in flight before another account signs in, and turn
+  `captureFailedRequests` off on `SentrySetupOptions`, not in `configureOptions`.
+
 ## 6.1.0
 
 ### Added
