@@ -456,18 +456,29 @@ class AuthInterceptor extends Interceptor {
         ),
       );
     } catch (e) {
-      // Refused, but for a session that is no longer the current one:
-      // `onAuthFailure` would sign out whoever has signed in since.
-      if (_keepsSession(e) == null &&
-          await _sessionChangedSince(refreshToken)) {
-        throw const _SessionChanged();
+      // Refused, but someone else has signed in since, and `onAuthFailure`
+      // would sign them out. Only another token says so — a refused refresh
+      // rotates nothing. An empty store does not: an interceptor of the app may
+      // clear it on this very answer, and the app must still be told.
+      if (_keepsSession(e) == null) {
+        final stored = await _storedRefreshToken(orElse: refreshToken);
+        if (stored != null && stored != refreshToken) {
+          throw const _SessionChanged();
+        }
       }
       rethrow;
     }
 
     // Signed out while the refresh was in flight: saving what it brought back
     // would reopen the session the user has just closed.
-    if (await _sessionChangedSince(refreshToken)) {
+    //
+    // Another token means another sign-in only when apix is the one to save.
+    // Without `onTokenRefreshed` an interceptor of the app does, and has done
+    // so by now: a server that rotates its refresh tokens would have every
+    // successful refresh taken for a change of session.
+    final stored = await _storedRefreshToken(orElse: refreshToken);
+    final isReplaced = stored != refreshToken;
+    if (stored == null || (isReplaced && config.onTokenRefreshed != null)) {
       throw const _SessionChanged();
     }
 
@@ -487,16 +498,17 @@ class AuthInterceptor extends Interceptor {
     return true;
   }
 
-  /// Whether the store no longer holds [refreshToken], the one a refresh was
-  /// sent with: cleared by a sign-out, or replaced by another sign-in.
+  /// The refresh token now in store, `null` when it holds none.
   ///
-  /// False when the store cannot be read: nothing says the session changed,
-  /// and what comes next is what reports a store that is failing.
-  Future<bool> _sessionChangedSince(String refreshToken) async {
+  /// [orElse], the one the refresh was sent with, when the store cannot be
+  /// read: nothing says the session changed, and what comes next is what
+  /// reports a store that is failing.
+  Future<String?> _storedRefreshToken({required String orElse}) async {
     try {
-      return await config.tokenProvider.getRefreshToken() != refreshToken;
+      final stored = await config.tokenProvider.getRefreshToken();
+      return stored == null || stored.isEmpty ? null : stored;
     } catch (_) {
-      return false;
+      return orElse;
     }
   }
 

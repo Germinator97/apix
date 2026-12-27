@@ -54,7 +54,11 @@
   `SocketException`.
 * Signing out, or in as someone else, during a refresh is no longer undone by its
   answer: the waiting requests fail with an `AuthException`, without
-  `onAuthFailure`.
+  `onAuthFailure`. A **refused** refresh still calls it, unless the store holds
+  another refresh token by then: that is someone else's session.
+* Store the new tokens in one place. With `onTokenRefreshed` **and** an interceptor
+  that also stores them, a rotated refresh token looks like another sign-in and
+  every refresh fails with an `AuthException`: keep one of the two.
 * A `401` that arrives once the token was renewed replays the request with the new
   token instead of refreshing a second time.
 * A request sent through the same client from `onRefresh`, `onTokenRefreshed` or

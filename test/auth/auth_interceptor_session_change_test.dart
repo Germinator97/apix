@@ -60,6 +60,18 @@ void main() {
     expect(r.failures, 0, reason: 'nothing failed: the user left');
   });
 
+  // With another token in store, a refusal is kept quiet: see the 401 below.
+  test('a refused refresh is reported, the store emptied or unchanged',
+      () async {
+    for (final meanwhile in [signOut, null]) {
+      final r = await run(refreshStatus: 401, meanwhile: meanwhile);
+
+      expect(r.failures, 1,
+          reason: 'an empty store may be the doing of an interceptor');
+      expect(r.error, isA<AuthException>());
+    }
+  });
+
   for (final status in [200, 401]) {
     test('a sign-in during a refresh that answers $status is kept', () async {
       final r = await run(refreshStatus: status, meanwhile: signInAsAnother);

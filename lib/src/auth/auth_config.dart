@@ -162,12 +162,25 @@ class AuthConfig {
   /// your own. When nothing does, the refresh succeeds and changes nothing: the
   /// request is replayed with the old token, its `401` reaches the caller, and
   /// [onAuthFailure] is not called.
+  ///
+  /// **Store the tokens in one place: here, or in that interceptor, never
+  /// both.** The interceptor runs first, so a refresh token it has just
+  /// replaced looks like someone else signing in: this callback is not called
+  /// and the waiting requests fail with an `AuthException`, at every refresh.
+  /// Without this callback a replaced token is taken as the refresh's own; only
+  /// a sign-out, which leaves no refresh token, is recognised.
   final OnTokenRefreshedCallback? onTokenRefreshed;
 
   /// Callback invoked when a token refresh ends the session.
   ///
   /// Not called when the server could not answer; [OnAuthFailureCallback] has
   /// the exact list.
+  ///
+  /// With [refreshEndpoint], a refusal is also kept from it when the store holds
+  /// **another** refresh token than the one sent: a refused refresh replaces
+  /// nothing, so someone else has signed in meanwhile, and clearing the tokens
+  /// would sign them out. It is called when the token is still there, and when
+  /// none is left — an interceptor of yours may have cleared it on that answer.
   ///
   /// Use this to clear stored tokens and redirect the user to login.
   /// Called once per refresh attempt, even if multiple requests were queued.
