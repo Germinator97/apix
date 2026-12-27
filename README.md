@@ -231,11 +231,11 @@ await client.cacheInterceptor?.clearCache();
 | is answered `400` with `{"error": "invalid_grant"}`, `401` or `403` | ended | `AuthException` |
 | is answered any other status (`404`, `409`, `410`, `419`, `422`…) | ended | `AuthException` |
 | returns `false`, or throws something with no status | ended | `AuthException` |
-| cannot read or write the token storage | ended | `TokenProviderException` |
+| cannot read or write the token storage, with `refreshEndpoint` | ended | `TokenProviderException` |
 
 **Signing out during a refresh**: with `refreshEndpoint`, a refresh whose session is over by the time it is answered is dropped, and the waiting requests receive an `AuthException`. With `onRefresh` you save the tokens yourself, so check that `getRefreshToken()` still returns the one you sent before saving.
 
-`onAuthFailure` is called when the session is ended, and only then. The same rules apply to `refreshEndpoint` and to `onRefresh` — provided your `onRefresh` lets its `DioException` out: turned into `false`, an outage signs the user out.
+`onAuthFailure` is called when the session is ended, and only then. The same rules apply to `refreshEndpoint` and to `onRefresh` — provided your `onRefresh` lets its `DioException` out: turned into `false`, an outage signs the user out. Two differences with `onRefresh`: a `400` whose JSON cannot be read loses its status in a plain `Dio` and ends the session, and an error of your token storage reaches the caller as an `AuthException`, with that error in `originalError`.
 
 **Token storage failures**: Errors raised by your `TokenProvider` (corrupted keychain, missing entitlements, ...) surface as `TokenProviderException` — see [Error Handling](#error-handling).
 

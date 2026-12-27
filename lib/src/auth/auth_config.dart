@@ -54,15 +54,20 @@ typedef OnTokenRefreshedCallback = Future<void> Function(
 /// - failed on the token storage, or with an exception that carries no status.
 ///
 /// **Not called** when the server could not answer: no connection, a timeout,
-/// `408`, `429`, `5xx`, or a `400` whose body is not `invalid_grant` — one that
-/// cannot be read included. The tokens are left alone and the waiting requests
-/// fail with the refresh's own exception: `ServerException`,
-/// `TooManyRequestsException`, `ConnectionException`…
+/// `408`, `429`, `5xx`, or a `400` whose body is not `invalid_grant`. The tokens
+/// are left alone and the waiting requests fail with the refresh's own
+/// exception: `ServerException`, `TooManyRequestsException`,
+/// `ConnectionException`…
+///
+/// A `400` that claims JSON and cannot be read keeps the session with
+/// `refreshEndpoint`, and ends it when your `onRefresh` sent it with a plain
+/// [Dio], which drops the status of a body it cannot decode.
 ///
 /// The [error] parameter contains the reason for the failure, which can be:
 /// - A [DioException] if the refresh HTTP call failed
 /// - A `TokenProviderException` if the storage or the
-///   [OnTokenRefreshedCallback] threw
+///   [OnTokenRefreshedCallback] threw, with `refreshEndpoint`
+/// - Whatever your `onRefresh` threw, as it is
 /// - `null` if the refresh token was missing or the refresh returned `false`
 ///
 /// Use this to clear stored tokens, redirect to login, or log the user out.
