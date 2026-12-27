@@ -321,16 +321,6 @@ class CacheInterceptor extends Interceptor {
         }
       }
 
-      // Check Cache-Control headers for httpCacheAware
-      if (strategy == CacheStrategy.httpCacheAware) {
-        final cacheControl = _parseCacheControl(response.headers);
-        if (cacheControl.noStore) {
-          // Don't cache this response
-          handler.next(response);
-          return;
-        }
-      }
-
       // Cache successful responses
       if (_shouldStore(strategy) && _shouldCacheResponse(response)) {
         await _cacheResponse(cacheKey, response, strategy: strategy);
@@ -836,12 +826,24 @@ class CacheInterceptor extends Interceptor {
     return false;
   }
 
-  /// Caches a response.
+  /// Caches a response — or, when the server marked it `no-store`, drops what
+  /// an earlier one left under [key].
+  ///
+  /// Whatever the strategy: the other directives are about freshness, which a
+  /// strategy may well decide for itself; this one is about the body being
+  /// written down at all. Keeping the earlier entry would be worse than
+  /// storing the new one, since nothing would ever replace it: `cacheFirst`
+  /// would serve that body, stale, for good.
   Future<void> _cacheResponse(
     String key,
     Response<dynamic> response, {
     CacheStrategy? strategy,
   }) async {
+    if (_parseCacheControl(response.headers).noStore) {
+      await config.storage.remove(key);
+      return;
+    }
+
     final (encoded, encoding) = _encodeBody(response.data);
 
     final entry = CacheEntry.withTtl(
@@ -852,9 +854,12 @@ class CacheInterceptor extends Interceptor {
       etag: strategy == CacheStrategy.httpCacheAware
           ? _getEtag(response.headers)
           : null,
-      headers: response.headers.map.map(
-        (key, value) => MapEntry(key, value.join(', ')),
-      ),
+      // Without the cookies: they are for whoever this response answered, now,
+      // and `FileCacheStorage` would keep a session cookie in clear.
+      headers: {
+        for (final MapEntry(:key, :value) in response.headers.map.entries)
+          if (key.toLowerCase() != 'set-cookie') key: value.join(', '),
+      },
     );
 
     await config.storage.set(key, entry);

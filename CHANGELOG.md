@@ -79,6 +79,9 @@
 * The same URL requested as bytes and as JSON no longer shares a cache entry or a
   deduplicated request. Entries stored for a `responseType` other than `json` are
   fetched again once.
+* A response marked `Cache-Control: no-store` is stored by no strategy; only
+  `httpCacheAware` honoured it. `Set-Cookie` is no longer written to the cache,
+  so it is absent from a response served from it.
 
 ### Docs
 
