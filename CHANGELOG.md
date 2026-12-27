@@ -71,11 +71,11 @@
   failing that, use `onRefresh` and return `false` for that answer.
 * With `refreshEndpoint` and `onTokenRefreshed`, signing out, or in as someone else,
   during a refresh is no longer undone by its answer: the waiting requests fail with
-  an `AuthException`, without `onAuthFailure`. A **refused** refresh, with or without
-  `onTokenRefreshed`, still calls `onAuthFailure`, unless the store holds another
-  refresh token by then: that is someone else's session. When you save the tokens
-  elsewhere, in `onRefresh` or in an interceptor, check first that the refresh token
-  in store is still the one you sent.
+  an `AuthException`, without `onAuthFailure`. With `refreshEndpoint`, a **refused**
+  refresh, with or without `onTokenRefreshed`, still calls `onAuthFailure`, unless
+  the store holds another refresh token by then: that is someone else's session.
+  When you save the tokens elsewhere, in `onRefresh` or in an interceptor, check
+  first that the refresh token in store is still the one you sent.
 * Store the new tokens in one place. With `onTokenRefreshed` **and** an interceptor
   that also stores them, a rotated refresh token looks like another sign-in and
   every refresh fails with an `AuthException`: keep one of the two.
