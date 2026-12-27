@@ -79,14 +79,11 @@ class CacheInterceptor extends Interceptor {
 
   /// Invalidates a specific cache entry by its exact key.
   ///
-  /// Returns true if the entry existed and was removed.
-  Future<bool> invalidate(String key) async {
-    final existed = await config.storage.has(key);
-    if (existed) {
-      await config.storage.remove(key);
-    }
-    return existed;
-  }
+  /// Returns true if the entry existed and was removed, expired or not: an
+  /// expired one is still what the offline fallback serves, and
+  /// [CacheStorage.has] does not see it.
+  Future<bool> invalidate(String key) async =>
+      await config.storage.removeWhere((stored) => stored == key) > 0;
 
   /// Invalidates all cache entries for a specific URL and method.
   ///
