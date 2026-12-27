@@ -280,6 +280,16 @@ client actually uses. It returns <code>null</code> when no <code>cacheConfig</co
 <td><code>ApiException</code>, the <code>SocketException</code> in <code>originalError</code></td>
 </tr>
 <tr>
+<td>cannot open a secure connection (dropped, or certificate refused by the device)</td>
+<td>kept</td>
+<td><code>ApiException</code>, the <code>HandshakeException</code> in <code>originalError</code></td>
+</tr>
+<tr>
+<td>is refused by dio's <code>validateCertificate</code>, called once the refresh token was sent</td>
+<td>ended</td>
+<td><code>AuthException</code></td>
+</tr>
+<tr>
 <td>is answered <code>408</code>, <code>429</code> or <code>5xx</code></td>
 <td>kept</td>
 <td>that error: <code>ServerException</code>, <code>TooManyRequestsException</code>…</td>
@@ -300,18 +310,19 @@ client actually uses. It returns <code>null</code> when no <code>cacheConfig</co
 <td><code>AuthException</code></td>
 </tr>
 <tr>
-<td>returns <code>false</code>, or throws something with no status</td>
+<td>returns <code>false</code>, or throws anything else with no status</td>
 <td>ended</td>
 <td><code>AuthException</code></td>
 </tr>
 <tr>
-<td>cannot read or write the token storage</td>
+<td>cannot read or write the token storage, with <code>refreshEndpoint</code></td>
 <td>ended</td>
 <td><code>TokenProviderException</code></td>
 </tr>
 </tbody>
 </table>
-<p><code>onAuthFailure</code> is called when the session is ended, and only then. The same rules apply to <code>refreshEndpoint</code> and to <code>onRefresh</code> — provided your <code>onRefresh</code> lets its <code>DioException</code> out: turned into <code>false</code>, an outage signs the user out.</p>
+<p><strong>Signing out during a refresh</strong>: with <code>refreshEndpoint</code>, a refresh whose session is over by the time it is answered is dropped, and the waiting requests receive an <code>AuthException</code>. With <code>onRefresh</code> you save the tokens yourself, so check that <code>getRefreshToken()</code> still returns the one you sent before saving.</p>
+<p><code>onAuthFailure</code> is called when the session is ended, and only then. The same rules apply to <code>refreshEndpoint</code> and to <code>onRefresh</code> — provided your <code>onRefresh</code> lets its <code>DioException</code> out: turned into <code>false</code>, an outage signs the user out. Two differences with <code>onRefresh</code>: a <code>400</code> whose JSON cannot be read loses its status in a plain <code>Dio</code> and ends the session, and an error of your token storage reaches the caller as an <code>AuthException</code>, with that error in <code>originalError</code>.</p>
 <p><strong>Token storage failures</strong>: Errors raised by your <code>TokenProvider</code> (corrupted keychain, missing entitlements, ...) surface as <code>TokenProviderException</code> — see <a href="#error-handling">Error Handling</a>.</p>
 <h4 id="when-the-keychain-deletes-your-users-session">When the keychain deletes your user's session</h4>
 <p><code>SecureStorageService</code> recovers from an entry it cannot decrypt — bytes that no
@@ -592,7 +603,12 @@ lifetime, and <code>forceRevalidate()</code> below to force a round trip.</p>
 </table>
 <p><code>networkFirst</code> is the default: configure nothing and you get fresh data. Its
 fallback, like <code>httpCacheAware</code>'s, never hides an answer: a <code>4xx</code> and a
-cancellation reach you as exceptions, whatever is stored.</p>
+cancellation reach you as exceptions, whatever is stored. One exception: a <code>401</code>
+whose token refresh could not be answered (no connection, a <code>5xx</code>) is an outage,
+and the cache answers it.</p>
+<p>"No response" covers any error that carries none, one thrown by an interceptor
+of yours included. To refuse a request and have the caller see it, reject with a
+<code>response</code>; to say "offline", reject without one.</p>
 <h4 id="entries-are-scoped-to-whoever-asked--varyheaders">Entries are scoped to whoever asked — <code>varyHeaders</code></h4>
 <p><strong>Read this one even if you skip the rest of the section.</strong> A cache key used to
 describe <em>what</em> was requested and never <em>who</em> requested it, so two accounts on

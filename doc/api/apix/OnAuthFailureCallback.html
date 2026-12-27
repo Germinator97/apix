@@ -67,18 +67,29 @@
 <li>is answered any other status not listed below — <code>404</code>, <code>409</code>, <code>410</code>,
 <code>419</code>, <code>422</code>…;</li>
 <li>returned <code>false</code>, or had no refresh token to send;</li>
-<li>failed on the token storage, or with an exception that carries no status.</li>
+<li>is refused by dio's <code>validateCertificate</code>: dio calls it once the exchange
+is over, so the refresh token has reached that server;</li>
+<li>failed on the token storage, or with any other exception that carries no
+status.</li>
 </ul>
 <p><strong>Not called</strong> when the server could not answer: no connection, a timeout,
-<code>408</code>, <code>429</code>, <code>5xx</code>, or a <code>400</code> whose body is not <code>invalid_grant</code> — one that
-cannot be read included. The tokens are left alone and the waiting requests
-fail with the refresh's own exception: <code>ServerException</code>,
-<code>TooManyRequestsException</code>, <code>ConnectionException</code>…</p>
+<code>408</code>, <code>429</code>, <code>5xx</code>, or a <code>400</code> whose body is not <code>invalid_grant</code>. The tokens
+are left alone and the waiting requests fail with the refresh's own
+exception: <code>ServerException</code>, <code>TooManyRequestsException</code>,
+<code>ConnectionException</code>…</p>
+<p>A secure connection that dropped while being negotiated, or whose certificate
+the device refused, is one of those cases: nothing was sent, so the server
+has refused nothing. The caller receives an <code>ApiException</code> with the
+<code>HandshakeException</code> in <code>originalError</code>.</p>
+<p>A <code>400</code> that claims JSON and cannot be read keeps the session with
+<code>refreshEndpoint</code>, and ends it when your <code>onRefresh</code> sent it with a plain
+<a href="https://pub.dev/documentation/dio/5.11.1/dio/Dio-class.html">Dio</a>, which drops the status of a body it cannot decode.</p>
 <p>The <code>error</code> parameter contains the reason for the failure, which can be:</p>
 <ul>
 <li>A <a href="https://pub.dev/documentation/dio/5.11.1/dio/DioException-class.html">DioException</a> if the refresh HTTP call failed</li>
 <li>A <code>TokenProviderException</code> if the storage or the
-<a href="../apix/OnTokenRefreshedCallback.html">OnTokenRefreshedCallback</a> threw</li>
+<a href="../apix/OnTokenRefreshedCallback.html">OnTokenRefreshedCallback</a> threw, with <code>refreshEndpoint</code></li>
+<li>Whatever your <code>onRefresh</code> threw, as it is</li>
 <li><code>null</code> if the refresh token was missing or the refresh returned <code>false</code></li>
 </ul>
 <p>Use this to clear stored tokens, redirect to login, or log the user out.</p>

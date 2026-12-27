@@ -65,6 +65,11 @@
   <p>Callback invoked when a token refresh ends the session.</p>
 <p>Not called when the server could not answer; <a href="../../apix/OnAuthFailureCallback.html">OnAuthFailureCallback</a> has
 the exact list.</p>
+<p>With <a href="../../apix/AuthConfig/refreshEndpoint.html">refreshEndpoint</a>, a refusal is also kept from it when the store holds
+<strong>another</strong> refresh token than the one sent: a refused refresh replaces
+nothing, so someone else has signed in meanwhile, and clearing the tokens
+would sign them out. It is called when the token is still there, and when
+none is left — an interceptor of yours may have cleared it on that answer.</p>
 <p>Use this to clear stored tokens and redirect the user to login.
 Called once per refresh attempt, even if multiple requests were queued.</p>
 </section>
