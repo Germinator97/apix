@@ -67,7 +67,10 @@ void main() {
             timeout: const Duration(seconds: 1), requestOptions: o)),
         1);
     expect(
-        await sent((o) => throw DioException.badCertificate(requestOptions: o)),
+        await sent((o) => throw DioException(
+            // dio 5.4 has the type and not the constructor.
+            type: DioExceptionType.badCertificate,
+            requestOptions: o)),
         1);
     expect(await sent((_) => throw const io.HandshakeException('refused')), 1);
   });
