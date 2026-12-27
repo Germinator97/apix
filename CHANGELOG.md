@@ -50,6 +50,10 @@
   `403`, `404`, `409`, `410`, `419`, `422`…), `false`, an exception without a
   status and a token storage failure still end the session. In `onRefresh`, let
   the `DioException` out.
+* **To do if your server refuses a dead refresh token with another `400`**
+  (`{"message": "invalid refresh token"}`): the user is no longer signed out and
+  stays on `ClientException`s. Answer `401` or `{"error": "invalid_grant"}`;
+  failing that, use `onRefresh` and return `false` for that answer.
 * Nor does a connection that drops while the refresh request is on the wire: the
   waiting requests receive an `ApiException` whose `originalError` is the
   `SocketException`.
