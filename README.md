@@ -226,11 +226,13 @@ await client.cacheInterceptor?.clearCache();
 |---|---|---|
 | gets no answer (connection, timeout) | kept | `ConnectionException`, `TimeoutException` |
 | loses its connection once sent | kept | `ApiException`, the `SocketException` in `originalError` |
+| cannot open a secure connection (dropped, or certificate refused by the device) | kept | `ApiException`, the `HandshakeException` in `originalError` |
+| is refused by dio's `validateCertificate`, called once the refresh token was sent | ended | `AuthException` |
 | is answered `408`, `429` or `5xx` | kept | that error: `ServerException`, `TooManyRequestsException`… |
 | is answered `400`, body not `invalid_grant` or unreadable | kept | `ClientException` |
 | is answered `400` with `{"error": "invalid_grant"}`, `401` or `403` | ended | `AuthException` |
 | is answered any other status (`404`, `409`, `410`, `419`, `422`…) | ended | `AuthException` |
-| returns `false`, or throws something with no status | ended | `AuthException` |
+| returns `false`, or throws anything else with no status | ended | `AuthException` |
 | cannot read or write the token storage, with `refreshEndpoint` | ended | `TokenProviderException` |
 
 **Signing out during a refresh**: with `refreshEndpoint`, a refresh whose session is over by the time it is answered is dropped, and the waiting requests receive an `AuthException`. With `onRefresh` you save the tokens yourself, so check that `getRefreshToken()` still returns the one you sent before saving.

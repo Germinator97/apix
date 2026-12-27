@@ -6,7 +6,6 @@ import 'package:dio/dio.dart';
 import '../errors/api_exception.dart';
 import '../errors/error_mapper_interceptor.dart';
 import '../errors/http_exception.dart';
-import '../errors/network_exception.dart';
 import '../http/transport_failure.dart';
 import 'auth_config.dart';
 import 'token_provider.dart';
@@ -386,7 +385,10 @@ class AuthInterceptor extends Interceptor {
   /// The session is kept on a connection failure or a timeout, on `408`, `429`
   /// and `5xx`, and on a `400` whose body is not the OAuth `invalid_grant`.
   /// Everything else ends it: `401`, `403`, `400 invalid_grant`, any other
-  /// status, and an error that carries none.
+  /// status, and any other error that carries none.
+  ///
+  /// A TLS negotiation that fails is a connection failure, whether it dropped
+  /// or the device refused the certificate: nothing was sent.
   ApiException? _keepsSession(Object error) {
     final ApiException failure;
     if (error is DioException) {
@@ -407,14 +409,13 @@ class AuthInterceptor extends Interceptor {
           : null;
     }
 
-    // A refused certificate is a NetworkException too, and is no blip.
-    final isBadCertificate =
-        error is DioException && error.type == DioExceptionType.badCertificate;
-    if (failure is NetworkException) return isBadCertificate ? null : failure;
-
-    // dio only names the failures of *opening* a connection. One that drops
-    // once the request is on the wire comes untyped, around the dart:io error.
-    return isDroppedConnection(failure.originalError) ? failure : null;
+    // dio's `validateCertificate` runs once the answer is in: the refresh token
+    // has reached the server it refuses, so the session ends.
+    if (error is DioException &&
+        error.type == DioExceptionType.badCertificate) {
+      return null;
+    }
+    return isTransportFailure(failure) ? failure : null;
   }
 
   /// Whether [body] is the error by which an OAuth 2 server says the refresh

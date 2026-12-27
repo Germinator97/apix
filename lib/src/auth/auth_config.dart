@@ -51,13 +51,21 @@ typedef OnTokenRefreshedCallback = Future<void> Function(
 /// - is answered any other status not listed below — `404`, `409`, `410`,
 ///   `419`, `422`…;
 /// - returned `false`, or had no refresh token to send;
-/// - failed on the token storage, or with an exception that carries no status.
+/// - is refused by dio's `validateCertificate`: dio calls it once the exchange
+///   is over, so the refresh token has reached that server;
+/// - failed on the token storage, or with any other exception that carries no
+///   status.
 ///
 /// **Not called** when the server could not answer: no connection, a timeout,
 /// `408`, `429`, `5xx`, or a `400` whose body is not `invalid_grant`. The tokens
 /// are left alone and the waiting requests fail with the refresh's own
 /// exception: `ServerException`, `TooManyRequestsException`,
 /// `ConnectionException`…
+///
+/// A secure connection that dropped while being negotiated, or whose certificate
+/// the device refused, is one of those cases: nothing was sent, so the server
+/// has refused nothing. The caller receives an `ApiException` with the
+/// `HandshakeException` in `originalError`.
 ///
 /// A `400` that claims JSON and cannot be read keeps the session with
 /// `refreshEndpoint`, and ends it when your `onRefresh` sent it with a plain

@@ -51,12 +51,17 @@
   `onAuthFailure` is not called and the waiting requests receive **the refresh's
   own exception** (`ServerException`, `TooManyRequestsException`,
   `ClientException`) instead of an `AuthException`. Every other status (`401`,
-  `403`, `404`, `409`, `410`, `419`, `422`…), `false`, an exception without a
-  status and a token storage failure still end the session. In `onRefresh`, let
+  `403`, `404`, `409`, `410`, `419`, `422`…), `false`, any other exception without
+  a status and a token storage failure still end the session. In `onRefresh`, let
   the `DioException` out.
 * Nor does a connection that drops while the refresh request is on the wire: the
   waiting requests receive an `ApiException` whose `originalError` is the
   `SocketException`.
+* Nor does a secure connection that drops while being negotiated, or whose
+  certificate the device refuses: nothing was sent. The waiting requests receive an
+  `ApiException` whose `originalError` is the `HandshakeException`. A certificate
+  refused by dio's `validateCertificate` still ends the session: dio calls it after
+  the exchange, once the refresh token has reached that server.
 * **To do if your server refuses a dead refresh token with another `400`**
   (`{"message": "invalid refresh token"}`): the user is no longer signed out and
   stays on `ClientException`s. Answer `401` or `{"error": "invalid_grant"}`;

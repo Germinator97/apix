@@ -143,40 +143,54 @@ void main() {
       }
     });
 
-    // A connection lost while TLS is being negotiated and a certificate the
-    // device refuses arrive as the same type; only the text of the second names
-    // the certificate. Whether the first should keep the session is not settled:
-    // the last word of each row is all there is to change here.
-    for (final (name, failure, isKept) in [
+    // Nothing was sent, so the server has refused nothing: the session is kept,
+    // and the caller receives the failure of the transport.
+    for (final (name, failure) in [
       (
         'a connection dropped while negotiating TLS',
-        const io.HandshakeException('Connection terminated during handshake'),
-        false
+        const io.HandshakeException('Connection terminated during handshake')
       ),
       (
         'a certificate refused by the device',
         const io.HandshakeException(
             'Handshake error in client',
             io.OSError(
-                'CERTIFICATE_VERIFY_FAILED: certificate has expired', 268)),
-        false
-      ),
-      (
-        'a certificate refused by the app',
-        DioException(
-            requestOptions: RequestOptions(path: '/auth/refresh'),
-            type: DioExceptionType.badCertificate),
-        false
+                'CERTIFICATE_VERIFY_FAILED: certificate has expired', 268))
       ),
     ]) {
-      test('$flow: $name ${isKept ? 'keeps' : 'ends'} the session', () async {
+      test('$flow: $name keeps the session', () async {
         final r = await refreshAnswering(() => throw failure, flow);
 
-        expect(r.ended, hasLength(isKept ? 0 : 1));
-        expect(r.tokens.accessToken, isKept ? 'old' : isNull);
-        expect(r.errors.single is AuthException, !isKept);
+        expect(r.ended, isEmpty, reason: 'onAuthFailure must not be called');
+        expect(r.tokens.accessToken, 'old');
+        expect(r.tokens.refreshToken, 'ref');
+        expect(
+            r.errors.single,
+            isA<ApiException>()
+                .having((e) => e, 'type', isNot(isA<AuthException>()))
+                .having((e) => e.originalError, 'originalError', failure));
       });
     }
+
+    // dio asks `validateCertificate` once the answer is in: the refresh token
+    // has reached the server the app refuses.
+    test('$flow: a certificate refused by the app ends the session', () async {
+      final r = await refreshAnswering(
+          () => throw DioException(
+              requestOptions: RequestOptions(path: '/auth/refresh'),
+              type: DioExceptionType.badCertificate),
+          flow);
+
+      expect(r.ended, hasLength(1));
+      expect(r.tokens.accessToken, isNull);
+      expect(
+          r.errors.single,
+          isA<AuthException>().having(
+              (e) => e.originalError,
+              'originalError',
+              isA<DioException>().having(
+                  (e) => e.type, 'type', DioExceptionType.badCertificate)));
+    });
   }
 
   test('false, and an exception with no status, still end the session',
