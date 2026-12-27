@@ -48,7 +48,7 @@ final response = await client.get<Map<String, dynamic>>('/users');
 
 ```yaml
 dependencies:
-  apix: ^6.0.0
+  apix: ^6.1.0
 ```
 
 ```bash
