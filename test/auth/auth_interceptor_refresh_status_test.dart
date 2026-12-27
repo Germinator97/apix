@@ -76,6 +76,11 @@ void main() {
               contentType: 'text/html'),
           isA<ClientException>()
         ),
+        (
+          '400 with another error, labelled as text',
+          () => textResponse('{"error": "invalid_request"}', 400),
+          isA<ClientException>()
+        ),
       ]) {
         test(name, () async {
           final r = await refreshAnswering(answer, flow, requests: 2);
@@ -97,6 +102,10 @@ void main() {
         (
           '400 invalid_grant',
           () => jsonResponse({'error': 'invalid_grant'}, 400)
+        ),
+        (
+          '400 invalid_grant, labelled as text',
+          () => textResponse('{"error": "invalid_grant"}', 400)
         ),
         for (final status in [404, 409, 410, 419, 422])
           ('$status', () => jsonResponse({}, status)),

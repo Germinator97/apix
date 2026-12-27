@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
@@ -418,8 +419,20 @@ class AuthInterceptor extends Interceptor {
 
   /// Whether [body] is the error by which an OAuth 2 server says the refresh
   /// token itself is no longer good (RFC 6749 §5.2).
-  static bool _isInvalidGrant(Object? body) =>
-      body is Map && body['error'] == 'invalid_grant';
+  ///
+  /// Read from text too: a server that labels its JSON `text/plain` still says
+  /// so, and missing it would keep a dead session for good.
+  static bool _isInvalidGrant(Object? body) {
+    var value = body;
+    if (value is String) {
+      try {
+        value = jsonDecode(value);
+      } on FormatException {
+        return false;
+      }
+    }
+    return value is Map && value['error'] == 'invalid_grant';
+  }
 
   /// Performs the simplified refresh flow using [AuthConfig.refreshEndpoint].
   ///
