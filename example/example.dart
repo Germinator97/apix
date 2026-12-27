@@ -104,6 +104,9 @@ void main() async {
     // Authentication configuration (v1.0.1+)
     authConfig: AuthConfig(
       tokenProvider: tokenProvider,
+      // (v6.1.0+) Keeps the token to the origin of baseUrl and these hosts, for
+      // an app that also calls whole URLs elsewhere. Unset, it goes everywhere.
+      trustedHosts: const ['files.example.com'],
       // Simplified refresh flow (recommended)
       refreshEndpoint: '/auth/refresh',
       onTokenRefreshed: (response) async {
@@ -131,6 +134,9 @@ void main() async {
       // (v2.1.0+) Honor Retry-After header on 429/503 (RFC 7231 §7.1.3).
       // Default is true; set false to always use exponential backoff.
       respectRetryAfter: true,
+      // (v6.1.0+) Also repeat a GET or HEAD whose connection failed or dropped.
+      // Off by default: a mobile network going away is not always worth it.
+      retryOnConnectionError: true,
       // (v2.3.0+) Only idempotent methods are retried by default (RFC 7231
       // §4.2.2). POST/PATCH are excluded so a 5xx after a committed write
       // (e.g. a gateway 502/504 on an order) is never replayed into a

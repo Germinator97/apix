@@ -13,7 +13,9 @@ See `example.dart` for:
 - **SecureTokenProvider** — secure token storage with `flutter_secure_storage`
 - **Simplified refresh flow** — auto token refresh with `refreshEndpoint`
 - API client creation with `ApiClientFactory`
-- Retry interceptor configuration, `respectRetryAfter` included
+- `AuthConfig.trustedHosts` — the token sent to your hosts only
+- Retry interceptor configuration, `respectRetryAfter` and
+  `retryOnConnectionError` included
 - Method-aware retry: idempotent methods only by default (`retryableMethods`),
   with a per-request `forceRetry()` opt-in for a POST protected by an
   `Idempotency-Key`
