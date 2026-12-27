@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:apix/apix.dart';
 import 'package:apix/testing.dart';
+import 'package:dio/dio.dart' show InterceptorsWrapper;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'audit_harness.dart';
@@ -27,12 +28,14 @@ void main() {
     Duration ttl = const Duration(minutes: 5),
     AuthConfig? authConfig,
     ResponseValidator? responseValidator,
+    List<Interceptor> interceptors = const [],
   }) =>
       ApiClientFactory.create(
         baseUrl: 'https://api.test',
         httpClientAdapter: adapter,
         authConfig: authConfig,
         responseValidator: responseValidator,
+        interceptors: interceptors,
         cacheConfig: CacheConfig(
           strategy: strategy,
           defaultTtl: ttl,
@@ -206,6 +209,8 @@ void main() {
             const io.SocketException('Connection reset by peer'),
         'an http error mid-request': (_) =>
             const io.HttpException('Connection closed'),
+        'an error nobody recognises': (options) =>
+            DioException(requestOptions: options, error: StateError('offline')),
       };
       transport.forEach((name, failure) {
         test('$name is still answered from the cache', () async {
@@ -219,6 +224,56 @@ void main() {
           expect(bodyOf(response)['v'], 'old');
         });
       });
+
+      // A connectivity check of the app, which knows it is offline before dio
+      // does. What it rejects with says whether anybody answered.
+      for (final (what, refusal, isAnswered)
+          in <(String, DioException Function(RequestOptions), bool)>[
+        (
+          'without a response',
+          (options) => DioException(requestOptions: options, error: 'offline'),
+          true
+        ),
+        (
+          'with a 403',
+          (options) => DioException(
+                requestOptions: options,
+                response:
+                    Response<dynamic>(requestOptions: options, statusCode: 403),
+                error: 'refused',
+              ),
+          false
+        ),
+      ]) {
+        test(
+            'an interceptor rejecting $what is '
+            '${isAnswered ? '' : 'not '}answered from the cache', () async {
+          var isRejecting = false;
+          final client = clientWith(
+            ScriptedAdapter((options, i) => jsonResponse({'v': 'old'}, 200)),
+            deduplicate: deduplicate,
+            interceptors: [
+              InterceptorsWrapper(onRequest: (options, handler) {
+                if (isRejecting) {
+                  handler.reject(refusal(options), true);
+                } else {
+                  handler.next(options);
+                }
+              }),
+            ],
+          );
+          await client.get<dynamic>('/me');
+          isRejecting = true;
+
+          final second = client.get<dynamic>('/me');
+
+          if (isAnswered) {
+            expect((await second).isFromCache, isTrue);
+          } else {
+            await expectLater(second, throwsA(isA<ApiException>()));
+          }
+        });
+      }
 
       // The inner request of the deduplicated path passes through the error
       // chain, where the fallback answers it; the outer one then stored that

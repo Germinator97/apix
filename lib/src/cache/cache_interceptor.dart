@@ -415,13 +415,16 @@ class CacheInterceptor extends Interceptor {
   /// One predicate for the two paths that fall back — [onError], and the
   /// deduplicated path in [_handleWithDeduplication] — so they cannot disagree.
   ///
-  /// Yes when no response came back (connection, timeouts), on a `5xx`, and on
-  /// a `2xx` whose body does not decode: the server could not answer, or its
-  /// answer is unusable, and earlier data beats none. No on a `4xx`: the
-  /// server did answer, and "you may no longer read this" or "this is gone"
-  /// must not come back as a `200` carrying the old body. No on a
-  /// cancellation either — the caller withdrew the question; it carries no
-  /// status and is no transport failure, so it needs no clause of its own.
+  /// Yes when no response came back, on a `5xx`, and on a `2xx` whose body does
+  /// not decode: the server could not answer, or its answer is unusable, and
+  /// earlier data beats none. No on a `4xx`: the server did answer, and "you
+  /// may no longer read this" or "this is gone" must not come back as a `200`
+  /// carrying the old body. No on a cancellation either: the caller withdrew
+  /// the question.
+  ///
+  /// "No response" is taken at its word, not limited to the failures dio names:
+  /// an interceptor of the app that checks the connection rejects with an error
+  /// of its own, and the user is just as offline.
   ///
   /// Judged on the exception the caller would receive, not on the raw status:
   /// a request whose `401` led to a token refresh that found no network
@@ -435,12 +438,13 @@ class CacheInterceptor extends Interceptor {
         true) {
       return false;
     }
+    if (err.type == DioExceptionType.cancel) return false;
 
     final failure = ErrorMapperInterceptor.mapDioException(err);
     if (isTransportFailure(failure)) return true;
 
     final status = failure.statusCode ?? err.response?.statusCode;
-    if (status == null) return false;
+    if (status == null) return true;
     final isUnreadable =
         failure is ParsingException && status >= 200 && status < 300;
     return isUnreadable || (status >= 500 && status < 600);

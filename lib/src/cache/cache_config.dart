@@ -120,11 +120,15 @@ enum CacheStrategy {
 
   /// Try network first, fall back to cache when the network has failed.
   ///
-  /// "Failed" means no response came back — connection, timeout —, the server
-  /// answered `5xx`, or it answered `2xx` with JSON that cannot be read, cut
-  /// short for instance. A `4xx` is an answer: it reaches the caller as its
-  /// typed exception, never as the old body. A cancelled request is not
-  /// answered from the cache either.
+  /// "Failed" means no response came back — connection, timeout, or any error
+  /// that carries none —, the server answered `5xx`, or it answered `2xx` with
+  /// JSON that cannot be read, cut short for instance. A `4xx` is an answer: it
+  /// reaches the caller as its typed exception, never as the old body. A
+  /// cancelled request is not answered from the cache either.
+  ///
+  /// An interceptor of yours that refuses a request must therefore say what it
+  /// means: rejecting without a `response` reads as "offline" and is answered
+  /// from the cache, rejecting with one is judged on its status.
   ///
   /// The fallback serves whatever is cached, expired included, because stale
   /// data beats no data when the network is gone; it is flagged `isStale` when

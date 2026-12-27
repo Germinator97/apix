@@ -516,7 +516,13 @@ final options = Options().compose(client.dio.options, '/users')
 
 `networkFirst` is the default: configure nothing and you get fresh data. Its
 fallback, like `httpCacheAware`'s, never hides an answer: a `4xx` and a
-cancellation reach you as exceptions, whatever is stored.
+cancellation reach you as exceptions, whatever is stored. One exception: a `401`
+whose token refresh could not be answered (no connection, a `5xx`) is an outage,
+and the cache answers it.
+
+"No response" covers any error that carries none, one thrown by an interceptor
+of yours included. To refuse a request and have the caller see it, reject with a
+`response`; to say "offline", reject without one.
 
 #### Entries are scoped to whoever asked — `varyHeaders`
 

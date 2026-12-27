@@ -18,9 +18,10 @@
 **Cache**
 
 * The fallback of `networkFirst` and `httpCacheAware` answers when no response came
-  back (connection, timeout), on a `5xx` and on a success whose JSON cannot be
-  read. Any `4xx` and a cancellation now throw; they came back as a `200` carrying
-  the old body.
+  back (connection, timeout, an error of your own interceptor that carries none),
+  on a `5xx` and on a success whose JSON cannot be read. Any `4xx` and a
+  cancellation now throw; they came back as a `200` carrying the old body. Only a
+  `401` whose token refresh could not be answered still falls back.
 * `isStale` stays true for as long as the network is gone, instead of turning
   false on the second offline read.
 * A response marked `Cache-Control: no-store` is stored by no strategy and drops
