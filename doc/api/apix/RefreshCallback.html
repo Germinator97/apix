@@ -71,8 +71,9 @@ user out — see <a href="../apix/OnAuthFailureCallback.html">OnAuthFailureCallb
 being refreshed it works, but carries the expired token, and a <code>401</code> it
 receives is handed back to you as it is instead of starting a refresh.</p>
 <p>The user may sign out while this runs, and only you can tell: apix checks it
-for <code>refreshEndpoint</code>, but here you save the tokens yourself. Save them only
-if <a href="../apix/TokenProvider/getRefreshToken.html">TokenProvider.getRefreshToken</a> still returns the one you sent.</p>
+for <code>refreshEndpoint</code> with <code>onTokenRefreshed</code>, but here you save the tokens
+yourself. Save them only if <a href="../apix/TokenProvider/getRefreshToken.html">TokenProvider.getRefreshToken</a> still returns the
+one you sent.</p>
 <p>Consider using <code>refreshEndpoint</code> with <code>OnTokenRefreshedCallback</code> instead
 for a simpler refresh flow.</p>
 </section>

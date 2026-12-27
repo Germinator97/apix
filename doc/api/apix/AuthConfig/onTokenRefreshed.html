@@ -78,8 +78,10 @@ request is replayed with the old token, its <code>401</code> reaches the caller,
 both.</strong> The interceptor runs first, so a refresh token it has just
 replaced looks like someone else signing in: this callback is not called
 and the waiting requests fail with an <code>AuthException</code>, at every refresh.
-Without this callback a replaced token is taken as the refresh's own; only
-a sign-out, which leaves no refresh token, is recognised.</p>
+Without this callback a replaced token is taken as the refresh's own: only a
+sign-out that left the store empty is recognised, and an interceptor that
+stores the new tokens has filled it again by then. Have it check first that
+<a href="../../apix/TokenProvider/getRefreshToken.html">TokenProvider.getRefreshToken</a> still returns the token that was sent.</p>
 </section>
 
       

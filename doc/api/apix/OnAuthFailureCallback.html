@@ -68,7 +68,9 @@
 <code>419</code>, <code>422</code>…;</li>
 <li>returned <code>false</code>, or had no refresh token to send;</li>
 <li>is refused by dio's <code>validateCertificate</code>: dio calls it once the exchange
-is over, so the refresh token has reached that server;</li>
+is over, so the refresh token has reached that server. Except when your
+<code>onRefresh</code> calls through an <code>ApiClient</code>: it throws a <code>NetworkException</code>,
+and the session is kept;</li>
 <li>failed on the token storage, or with any other exception that carries no
 status.</li>
 </ul>

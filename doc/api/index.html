@@ -286,8 +286,8 @@ client actually uses. It returns <code>null</code> when no <code>cacheConfig</co
 </tr>
 <tr>
 <td>is refused by dio's <code>validateCertificate</code>, called once the refresh token was sent</td>
-<td>ended</td>
-<td><code>AuthException</code></td>
+<td>ended, but kept when your <code>onRefresh</code> calls through an <code>ApiClient</code></td>
+<td><code>AuthException</code>, or <code>NetworkException</code> when kept</td>
 </tr>
 <tr>
 <td>is answered <code>408</code>, <code>429</code> or <code>5xx</code></td>
@@ -321,8 +321,8 @@ client actually uses. It returns <code>null</code> when no <code>cacheConfig</co
 </tr>
 </tbody>
 </table>
-<p><strong>Signing out during a refresh</strong>: with <code>refreshEndpoint</code>, a refresh whose session is over by the time it is answered is dropped, and the waiting requests receive an <code>AuthException</code>. With <code>onRefresh</code> you save the tokens yourself, so check that <code>getRefreshToken()</code> still returns the one you sent before saving.</p>
-<p><code>onAuthFailure</code> is called when the session is ended, and only then. The same rules apply to <code>refreshEndpoint</code> and to <code>onRefresh</code> — provided your <code>onRefresh</code> lets its <code>DioException</code> out: turned into <code>false</code>, an outage signs the user out. Two differences with <code>onRefresh</code>: a <code>400</code> whose JSON cannot be read loses its status in a plain <code>Dio</code> and ends the session, and an error of your token storage reaches the caller as an <code>AuthException</code>, with that error in <code>originalError</code>.</p>
+<p><strong>Signing out during a refresh</strong>: with <code>refreshEndpoint</code> and <code>onTokenRefreshed</code>, a refresh whose session is over by the time it is answered is dropped, and the waiting requests receive an <code>AuthException</code>. When you save the tokens elsewhere, in <code>onRefresh</code> or in an interceptor, check that <code>getRefreshToken()</code> still returns the one you sent before saving.</p>
+<p><code>onAuthFailure</code> is called when the session is ended, and only then. The same rules apply to <code>refreshEndpoint</code> and to <code>onRefresh</code> — provided your <code>onRefresh</code> lets its <code>DioException</code> out: turned into <code>false</code>, an outage signs the user out. Two more differences with <code>onRefresh</code>: a <code>400</code> whose JSON cannot be read loses its status in a plain <code>Dio</code> and ends the session, and an error of your token storage reaches the caller as an <code>AuthException</code>, with that error in <code>originalError</code>.</p>
 <p><strong>Token storage failures</strong>: Errors raised by your <code>TokenProvider</code> (corrupted keychain, missing entitlements, ...) surface as <code>TokenProviderException</code> — see <a href="#error-handling">Error Handling</a>.</p>
 <h4 id="when-the-keychain-deletes-your-users-session">When the keychain deletes your user's session</h4>
 <p><code>SecureStorageService</code> recovers from an entry it cannot decrypt — bytes that no
