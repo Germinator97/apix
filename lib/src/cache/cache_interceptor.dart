@@ -82,8 +82,10 @@ class CacheInterceptor extends Interceptor {
   /// Returns true if the entry existed and was removed, expired or not: an
   /// expired one is still what the offline fallback serves, and
   /// [CacheStorage.has] does not see it.
-  Future<bool> invalidate(String key) async =>
-      await config.storage.removeWhere((stored) => stored == key) > 0;
+  Future<bool> invalidate(String key) async {
+    _generation++;
+    return await config.storage.removeWhere((stored) => stored == key) > 0;
+  }
 
   /// Invalidates all cache entries for a specific URL and method.
   ///
@@ -106,6 +108,7 @@ class CacheInterceptor extends Interceptor {
   /// await interceptor.invalidateUrl('/users/123', method: 'GET');
   /// ```
   Future<bool> invalidateUrl(String url, {String method = 'GET'}) async {
+    _generation++;
     final resolvedUrl = _resolveUrl(url);
     final prefix = '$method:$resolvedUrl';
     final removed = await config.storage.removeWhere(
@@ -147,6 +150,7 @@ class CacheInterceptor extends Interceptor {
   /// await interceptor.invalidateWhere((key) => key.contains('/users'));
   /// ```
   Future<int> invalidateWhere(bool Function(String key) predicate) async {
+    _generation++;
     return config.storage.removeWhere(predicate);
   }
 
@@ -160,6 +164,7 @@ class CacheInterceptor extends Interceptor {
   /// await interceptor.invalidateByPrefix('GET:https://api.com/users');
   /// ```
   Future<int> invalidateByPrefix(String prefix) async {
+    _generation++;
     return config.storage.removeByPrefix(prefix);
   }
 
@@ -174,6 +179,7 @@ class CacheInterceptor extends Interceptor {
   /// await interceptor.invalidatePath('/users');
   /// ```
   Future<int> invalidatePath(String pathPattern) async {
+    _generation++;
     return config.storage.removeWhere((key) => key.contains(pathPattern));
   }
 
@@ -183,6 +189,7 @@ class CacheInterceptor extends Interceptor {
   /// used to under-report because [CacheStorage.keys] swept them on its way
   /// past.
   Future<int> clearCache() async {
+    _generation++;
     final allKeys = await config.storage.keys();
     final count = allKeys.length;
     await config.storage.clear();
@@ -517,22 +524,35 @@ class CacheInterceptor extends Interceptor {
   /// already holds a usable response, and an unhandled asynchronous error
   /// would surface as a zone-level crash with no request to attach it to. The
   /// stale entry simply survives until the next attempt.
+  ///
+  /// One at a time per key: every read of a stale entry asks for one, and ten
+  /// widgets reading the same entry sent ten requests.
+  ///
+  /// Its answer is dropped when something was invalidated meanwhile. It was
+  /// asked for before, so writing it would undo the invalidation: a sign-out
+  /// that cleared the cache found an entry in it a moment later.
   void _revalidateInBackground(RequestOptions options, String cacheKey) {
+    if (!_revalidating.add(cacheKey)) return;
+    final generation = _generation;
     unawaited(() async {
       try {
         final response = await _executeRequest(options);
-        if (_shouldCacheResponse(response)) {
-          await _cacheResponse(
-            cacheKey,
-            response,
-            strategy: CacheStrategy.cacheFirst,
-          );
+        if (generation == _generation && _shouldCacheResponse(response)) {
+          await _storeQuietly(cacheKey, response, CacheStrategy.cacheFirst);
         }
       } catch (_) {
-        // Offline, server error, storage failure: keep the stale entry.
+        // Offline, server error: keep the stale entry.
+      } finally {
+        _revalidating.remove(cacheKey);
       }
     }());
   }
+
+  /// Keys being revalidated in the background.
+  final Set<String> _revalidating = {};
+
+  /// Counts the invalidations — see [_revalidateInBackground].
+  int _generation = 0;
 
   /// Handles HttpCacheAware strategy: add conditional headers if cached.
   Future<void> _handleHttpCacheAware(

@@ -82,6 +82,9 @@
 * A response marked `Cache-Control: no-store` is stored by no strategy; only
   `httpCacheAware` honoured it. `Set-Cookie` is no longer written to the cache,
   so it is absent from a response served from it.
+* `cacheFirst` sends one background revalidation per entry, not one per read; its
+  answer no longer comes back after `clearCache()` or an `invalidate…`, and a
+  storage failure there reaches `onCacheError`.
 
 ### Docs
 
