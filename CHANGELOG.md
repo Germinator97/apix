@@ -103,6 +103,7 @@
 * `LogLevel.warn` is documented as what it is, the same as `error`.
 * `CacheInterceptor.invalidate(key)` removes an entry past its TTL too; it left it,
   and the offline fallback served it.
+* `CacheConfig.cacheErrors` says it needs a `validateStatus` accepting the errors.
 
 ## 6.0.0
 

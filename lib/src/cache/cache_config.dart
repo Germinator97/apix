@@ -171,6 +171,10 @@ class CacheConfig {
   final Duration defaultTtl;
 
   /// Whether to cache error responses.
+  ///
+  /// Only the ones dio hands over as responses, so this needs a
+  /// `validateStatus` that accepts them, on the call or on `client.dio`. With
+  /// dio's default a `4xx` is thrown, and an exception is never cached.
   final bool cacheErrors;
 
   /// HTTP methods that should be cached.
