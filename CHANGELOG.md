@@ -2,112 +2,104 @@
 
 ### Added
 
-* `ErrorTrackingConfig.copyWith`.
-* `LoggerConfig.redactUrls` and `MetricsConfig.redactUrls`, `true` by default.
 * `RetryConfig.retryOnConnectionError` (off by default): a `GET` or `HEAD` whose
-  connection failed or dropped before a response is retried. Not timeouts, not
-  TLS failures.
+  connection failed or dropped is retried. Not timeouts, not TLS failures.
 * `AuthConfig.trustedHosts` (off by default): the token is sent, and a `401`
   refreshed, only for the origin of `baseUrl` and the hosts listed. Without it, a
   request to a whole URL carries the token to any server.
 * `CancelledException`, thrown when the caller cancelled the request. It extends
   `ApiException`, which was thrown before with the same message.
+* `LoggerConfig.redactUrls` and `MetricsConfig.redactUrls`, `true` by default —
+  see Observability below.
+* `ErrorTrackingConfig.copyWith`.
 
 ### Fixed
 
-* The cache fallback of `networkFirst` and `httpCacheAware` answers only when no
-  response came back (connection, timeout) or on a `5xx`, or on a `2xx` whose JSON
-  cannot be read. A `401`, `403`, `404` — any `4xx` — and a cancellation now
-  reach the caller as an exception; they came back as a `200` carrying the old
-  body.
-* A cached body served offline no longer has its TTL restarted: `isStale` stays
-  true for as long as the network is gone, instead of turning false on the
-  second request.
-* Cancelling a request no longer cancels the identical ones deduplicated with
-  it: one of the remaining callers sends its own.
-* A request sent through the same client from `onRefresh`, `onTokenRefreshed` or
-  `onAuthFailure` no longer hangs, with every request behind it, when it gets a
-  `401`: the callback receives the error.
-* A `401` that arrives once the token has already been renewed replays the
-  request with the new token instead of refreshing a second time.
-* `AuthConfig.headerName` and the names in `refreshHeaders` are redacted in the
-  log and the error tracker, whatever their `redactedHeaders`; the default list
-  gains `Proxy-Authorization` and `X-Api-Key`. An empty list still redacts
-  nothing.
-* A query written into the path (`get("/reset?token=…")`), or a whole URL given as
-  the path, is redacted in the `path` sent to the error tracker, as `url` was.
-* A failed request whose query holds a value that is not UTF-8 (`?q=%E9`) reaches
-  the error tracker; the event was lost.
-* `user:password@` in a URL is redacted before it reaches the error tracker.
-* Query values are redacted in the log and the metrics (`url`, `path`, `error`),
-  as they were in the error tracker. `redactUrls: false` on `LoggerConfig` or
-  `MetricsConfig` restores the raw address.
-* Signing out — or in as someone else — while a token refresh is in flight is no
-  longer undone by its answer: the new tokens are not saved, the waiting requests
-  fail with an `AuthException`, and `onAuthFailure` is not called.
-* A token refresh the server could not answer no longer signs the user out. The
-  session ends on `401`, `403`, `400` with `{"error": "invalid_grant"}`, and as
-  before on any other status (`404`, `409`, `410`, `419`, `422`…), on `false`, on
-  an exception without a status and on a token storage failure. It is kept on
-  `408`, `429`, `5xx` and any other `400`: `onAuthFailure` is not called, and the
-  waiting requests receive **the refresh's own exception** (`ServerException`,
-  `TooManyRequestsException`, `ClientException`) instead of an `AuthException`. In
-  `onRefresh`, let the `DioException` out: `false` still ends the session.
-* A connection that drops while the refresh request is on the wire no longer signs
-  the user out: `onAuthFailure` is not called, the tokens stay, and the waiting
-  requests receive an `ApiException` whose `originalError` is the
-  `SocketException`, instead of an `AuthException`.
-* An `ApiException` is thrown with the stack trace of the request; they all
-  started at the same line of `ApiClient`.
-* `…DecodeDataOrNull` returns `null` on an empty list (`{"data": []}`, or `[]` at
-  the root), which is how PHP writes an empty object; it threw a
-  `ParsingException`.
-* A map whose only files are `MultipartFile`s is sent as `multipart/form-data`; it
-  failed to encode as JSON.
-* A cancelled request is no longer sent to the error tracker. It is still
-  logged.
-* With a custom `errorCodeKey`, the error tracker receives the same
-  `ApiException.code` as the caller.
-* Cancelling a request that is waiting to be retried ends it at once, instead of
-  at the end of the backoff.
-* `ParsingException.message` names the type of the error and no longer quotes its
-  text, which can hold the data; `originalError` still has it.
-* With a `logHandler`, `LogLevel.trace` no longer prints headers and bodies on the
-  side: the handler receives all of it, in the `LogEntry`.
-* `invalidateUrl` finds the entries of a client whose `baseUrl` ends with `/`; it
-  returned `false` and removed nothing.
-* The same URL requested as bytes and as JSON no longer shares a cache entry or a
-  deduplicated request. Entries stored for a `responseType` other than `json` are
-  fetched again once.
-* A response marked `Cache-Control: no-store` is stored by no strategy; only
-  `httpCacheAware` honoured it. `Set-Cookie` is no longer written to the cache,
-  so it is absent from a response served from it.
+**Cache**
+
+* The fallback of `networkFirst` and `httpCacheAware` answers when no response came
+  back (connection, timeout), on a `5xx` and on a success whose JSON cannot be
+  read. Any `4xx` and a cancellation now throw; they came back as a `200` carrying
+  the old body.
+* `isStale` stays true for as long as the network is gone, instead of turning
+  false on the second offline read.
+* A response marked `Cache-Control: no-store` is stored by no strategy and drops
+  the entry kept before it; only `httpCacheAware` honoured it. `Set-Cookie` is no
+  longer stored, so it is absent from a cached response.
 * `cacheFirst` sends one background revalidation per entry, not one per read; its
   answer no longer comes back after `clearCache()` or an `invalidate…`, and a
   storage failure there reaches `onCacheError`.
-* The network-noise filter of `SentrySetup` lets refused certificates through, and
-  no longer drops an error of the app because its message contains words such as
-  `Connection closed`. Expect new events.
+* Cancelling a request no longer cancels the identical ones deduplicated with it.
+* The same URL requested as bytes and as JSON no longer shares an entry or a
+  deduplicated request. Entries of a `responseType` other than `json` are fetched
+  again once.
+* `invalidateUrl` works with a `baseUrl` ending in `/`.
+* `CacheInterceptor.invalidate(key)` also removes an entry past its TTL; it left it,
+  and the offline fallback served it.
+* Two `FileCacheStorage` on one directory no longer lose a write when both store
+  the same key at once.
+
+**Auth**
+
+* A token refresh the server could not answer no longer signs the user out: on
+  `408`, `429`, `5xx` and a `400` other than `{"error": "invalid_grant"}`,
+  `onAuthFailure` is not called and the waiting requests receive **the refresh's
+  own exception** (`ServerException`, `TooManyRequestsException`,
+  `ClientException`) instead of an `AuthException`. Every other status (`401`,
+  `403`, `404`, `409`, `410`, `419`, `422`…), `false`, an exception without a
+  status and a token storage failure still end the session. In `onRefresh`, let
+  the `DioException` out.
+* Nor does a connection that drops while the refresh request is on the wire: the
+  waiting requests receive an `ApiException` whose `originalError` is the
+  `SocketException`.
+* Signing out, or in as someone else, during a refresh is no longer undone by its
+  answer: the waiting requests fail with an `AuthException`, without
+  `onAuthFailure`.
+* A `401` that arrives once the token was renewed replays the request with the new
+  token instead of refreshing a second time.
+* A request sent through the same client from `onRefresh`, `onTokenRefreshed` or
+  `onAuthFailure` no longer hangs when it gets a `401`.
 * `SecureTokenProvider.saveTokens` writes the refresh token first: an app killed
-  between the two writes kept a refresh token the server had already replaced.
-* Two `FileCacheStorage` on the same directory no longer lose a write when both
-  store the same key at once.
-* The same `RequestOptions` sent again with `client.dio.fetch` is retried again;
-  its retry count was still spent from the first time.
-* A request cancelled under deduplication, which `cacheConfig` enables, is
-  measured and its span closed; it left no metric and an open span.
+  between the two writes kept one the server had already replaced.
+
+**Observability**
+
+* Query values are redacted in the log and the metrics, as they were in the error
+  tracker. `redactUrls: false` on either config restores the raw address.
+* `AuthConfig.headerName` and the names in `refreshHeaders` are redacted in the log
+  and the error tracker; the default list gains `Proxy-Authorization` and
+  `X-Api-Key`. An empty list still redacts nothing.
+* The error tracker also redacts a query written into `path` and `user:password@`,
+  and receives failures whose query is not UTF-8.
+* A cancelled request is no longer sent to the error tracker. It is logged and
+  measured, also when it was deduplicated: it gave no metric, and its trace span
+  was never closed.
+* `SentrySetup`'s network-noise filter lets through refused certificates, and errors
+  of the app whose message mentions a connection. Expect new events.
+* With a `logHandler`, `LogLevel.trace` no longer prints headers and bodies to the
+  console: the handler receives all of it, in the `LogEntry`.
+* The error tracker receives the same `ApiException.code` as the caller when
+  `errorCodeKey` is set.
+* `ParsingException.message` names the type of the error and no longer quotes its
+  text, which can hold the data; `originalError` still has it.
+* An `ApiException` carries the stack trace of the request, not of `ApiClient`.
+
+**Client**
+
+* `…DecodeDataOrNull` returns `null` on an empty list, which is how PHP writes an
+  empty object; it threw a `ParsingException`.
+* A map holding a `MultipartFile` is sent as `multipart/form-data`; it failed to
+  encode as JSON.
+* Cancelling a request that is waiting to be retried ends it at once.
+* The same `RequestOptions` sent again with `client.dio.fetch` is retried again.
 
 ### Docs
 
-
-* `LogLevel.warn` is documented as what it is, the same as `error`.
-* `CacheInterceptor.invalidate(key)` removes an entry past its TTL too; it left it,
-  and the offline fallback served it.
-* `CacheConfig.cacheErrors` says it needs a `validateStatus` accepting the errors.
-* The README says that the message of a `ServerException` is the text of the server,
-  not one to show.
-* The 6.0.0 upgrade steps say that Flutter 3.44 and Swift Package Manager concern
-  every app, not only the ones using Sentry.
+* Flutter 3.44 and Swift Package Manager, required since 6.0.0, concern every app,
+  not only the ones using Sentry.
+* `CacheConfig.cacheErrors` needs a `validateStatus` accepting the errors;
+  `LogLevel.warn` logs what `error` does; the message of a `ServerException` is the
+  server's text, not one to show.
 
 ## 6.0.0
 
