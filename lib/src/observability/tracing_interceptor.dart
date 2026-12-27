@@ -49,9 +49,10 @@ class TracingConfig {
   /// * **Stream** (`SentryTraceLifecycle.stream`, sentry_flutter 10's
   ///   default): a child of the active span — a screen, a `Sentry.startSpan`
   ///   callback — and, when none is active, a **root span** of its own. Its
-  ///   sampling follows the current trace, which Sentry renews on navigation
-  ///   and on return to the foreground: every request in a trace is traced,
-  ///   or none is.
+  ///   sampling follows the current trace, which Sentry renews on return
+  ///   to the foreground after a while or, with a `SentryNavigatorObserver`,
+  ///   on navigation if `enableNewTraceOnNavigation` is set: every request in
+  ///   a trace is traced, or none is.
   ///
   /// Both branches are needed. In stream mode there is no transaction, so
   /// `Sentry.getSpan()` is null, and `startChild` would be a no-op anyway: a

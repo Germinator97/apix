@@ -60,7 +60,9 @@ Apps on an older Flutter stay on `apix: ^5.3.0`.
 
 ### Upgrading from 5.x to 6.0.0
 
-Only Sentry users are affected; nothing else in the API changed.
+Step 1 is for every app, Sentry or not: `sentry_flutter` is a dependency of apix.
+The others are for the apps that use `SentrySetup`; nothing else in the API
+changed.
 
 1. **Flutter 3.44+.** On iOS/macOS, `sentry_flutter` 10 builds with Swift
    Package Manager (no CocoaPods).
@@ -730,8 +732,10 @@ The span follows the Sentry trace lifecycle (`options.traceLifecycle`):
   no active span, each request becomes a **root span**, which counts against
   your Sentry span quota.
 - **Sampling is decided per trace, not per request.** Sentry starts a new trace
-  on navigation (with `SentryNavigatorObserver`) and when the app returns to
-  the foreground; every request in between is traced, or none is.
+  when the app returns to the foreground after 30 seconds, and only without a
+  `SentryNavigatorObserver`; with one, on navigation, and only when it is created
+  with `enableNewTraceOnNavigation: true` — `SentrySetup.navigatorObserver` is
+  not. Every request in between is traced, or none is.
   `tracesSampleRate` sets the share of traces followed, not the share of
   requests in a trace.
 - **static** — a child of the transaction bound to the scope; without one,

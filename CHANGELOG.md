@@ -106,6 +106,8 @@
 * `CacheConfig.cacheErrors` says it needs a `validateStatus` accepting the errors.
 * The README says that the message of a `ServerException` is the text of the server,
   not one to show.
+* The 6.0.0 upgrade steps say that Flutter 3.44 and Swift Package Manager concern
+  every app, not only the ones using Sentry.
 
 ## 6.0.0
 
