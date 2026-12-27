@@ -46,6 +46,33 @@ void main() {
       expect(entry.statusCode, 200);
     });
 
+    test('two instances on one directory can write the same key at once',
+        () async {
+      final other = FileCacheStorage(dir);
+
+      await Future.wait([
+        for (var i = 0; i < 20; i++) ...[
+          storage.set('GET:/users', fresh('{"by":"one"}')),
+          other.set('GET:/users', fresh('{"by":"two"}')),
+        ],
+      ]);
+
+      expect((await storage.get('GET:/users'))!.data, startsWith('{"by":'));
+      expect(dir.listSync(), hasLength(1), reason: 'no temporary file left');
+    });
+
+    test('clear removes a half-written file, of this version or an older one',
+        () async {
+      final digest = 'a' * 64;
+      for (final name in ['$digest.3.tmp', '$digest.12-3.tmp', 'mine.tmp']) {
+        File('${dir.path}/$name').writeAsStringSync('{');
+      }
+
+      await storage.clear();
+
+      expect(dir.listSync().map((f) => f.uri.pathSegments.last), ['mine.tmp']);
+    });
+
     test('creates its directory on first write', () async {
       final nested = Directory('${dir.path}/does/not/exist/yet');
       final target = FileCacheStorage(nested);

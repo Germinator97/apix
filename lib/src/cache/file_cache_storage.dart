@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 
 import 'package:crypto/crypto.dart';
 
@@ -75,7 +76,7 @@ class FileCacheStorage implements CacheStorage {
   static final RegExp _ownedFile = RegExp(r'^[0-9a-f]{64}\.json$');
 
   /// Half-written files left behind by an interrupted [set].
-  static final RegExp _ownedTemp = RegExp(r'^[0-9a-f]{64}\.\d+\.tmp$');
+  static final RegExp _ownedTemp = RegExp(r'^[0-9a-f]{64}\.[\d-]+\.tmp$');
 
   /// Distinguishes the temporary file of one in-flight write from another's.
   ///
@@ -85,6 +86,11 @@ class FileCacheStorage implements CacheStorage {
   /// by the interceptor's storage guard — a write that reported nothing and
   /// stored nothing.
   int _writeCounter = 0;
+
+  /// Tells this storage's temporary files from those of another one on the same
+  /// directory: two clients, or two isolates, each counting from zero, met on
+  /// the same name and the second write failed.
+  final int _writerId = Random().nextInt(1 << 32);
 
   /// Number of entries seen at the last full scan, or null when unknown.
   ///
@@ -140,7 +146,8 @@ class FileCacheStorage implements CacheStorage {
     // writes to the same key off each other's temporary file.
     final digest = file.uri.pathSegments.last.replaceAll('.json', '');
     final temp = File(
-      '${directory.path}${Platform.pathSeparator}$digest.${_writeCounter++}.tmp',
+      '${directory.path}${Platform.pathSeparator}'
+      '$digest.$_writerId-${_writeCounter++}.tmp',
     );
     await temp.writeAsString(payload, flush: true);
     await temp.rename(file.path);

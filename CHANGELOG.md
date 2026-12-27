@@ -90,6 +90,8 @@
   `Connection closed`. Expect new events.
 * `SecureTokenProvider.saveTokens` writes the refresh token first: an app killed
   between the two writes kept a refresh token the server had already replaced.
+* Two `FileCacheStorage` on the same directory no longer lose a write when both
+  store the same key at once.
 
 ### Docs
 
