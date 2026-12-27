@@ -233,6 +233,8 @@ await client.cacheInterceptor?.clearCache();
 | returns `false`, or throws something with no status | ended | `AuthException` |
 | cannot read or write the token storage | ended | `TokenProviderException` |
 
+**Signing out during a refresh**: with `refreshEndpoint`, a refresh whose session is over by the time it is answered is dropped, and the waiting requests receive an `AuthException`. With `onRefresh` you save the tokens yourself, so check that `getRefreshToken()` still returns the one you sent before saving.
+
 `onAuthFailure` is called when the session is ended, and only then. The same rules apply to `refreshEndpoint` and to `onRefresh` — provided your `onRefresh` lets its `DioException` out: turned into `false`, an outage signs the user out.
 
 **Token storage failures**: Errors raised by your `TokenProvider` (corrupted keychain, missing entitlements, ...) surface as `TokenProviderException` — see [Error Handling](#error-handling).

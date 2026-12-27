@@ -18,6 +18,10 @@ import 'token_provider.dart';
 /// being refreshed it works, but carries the expired token, and a `401` it
 /// receives is handed back to you as it is instead of starting a refresh.
 ///
+/// The user may sign out while this runs, and only you can tell: apix checks it
+/// for `refreshEndpoint`, but here you save the tokens yourself. Save them only
+/// if [TokenProvider.getRefreshToken] still returns the one you sent.
+///
 /// Consider using `refreshEndpoint` with `OnTokenRefreshedCallback` instead
 /// for a simpler refresh flow.
 typedef RefreshCallback = Future<bool> Function(TokenProvider tokenProvider);

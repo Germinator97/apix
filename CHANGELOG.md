@@ -53,9 +53,10 @@
 * Nor does a connection that drops while the refresh request is on the wire: the
   waiting requests receive an `ApiException` whose `originalError` is the
   `SocketException`.
-* Signing out, or in as someone else, during a refresh is no longer undone by its
-  answer: the waiting requests fail with an `AuthException`, without
-  `onAuthFailure`. A **refused** refresh still calls it, unless the store holds
+* With `refreshEndpoint`, signing out, or in as someone else, during a refresh is no
+  longer undone by its answer: the waiting requests fail with an `AuthException`,
+  without `onAuthFailure`. With `onRefresh` you save the tokens: check that the
+  refresh token in store is still the one you sent. A **refused** refresh still calls it, unless the store holds
   another refresh token by then: that is someone else's session.
 * Store the new tokens in one place. With `onTokenRefreshed` **and** an interceptor
   that also stores them, a rotated refresh token looks like another sign-in and
