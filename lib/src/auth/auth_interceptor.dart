@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import '../errors/api_exception.dart';
 import '../errors/error_mapper_interceptor.dart';
 import '../errors/http_exception.dart';
+import '../http/refresh_zone.dart';
 import '../http/transport_failure.dart';
 import 'auth_config.dart';
 import 'token_provider.dart';
@@ -52,22 +53,18 @@ class AuthInterceptor extends Interceptor {
   /// Whether a refresh is currently in progress.
   bool get isRefreshing => _refreshCompleter != null;
 
-  /// Zone key under which a refresh marks everything it runs.
-  static const Object _refreshZoneKey = #apixRefresh;
-
   /// Whether the current code was started by the refresh now in progress.
   ///
   /// A request the app sends through this very client from `onRefresh`,
   /// `onTokenRefreshed` or `onAuthFailure` must not wait for the refresh: the
-  /// refresh is waiting for it, and neither would ever end. The zone is what
-  /// links the two — nothing on the request itself says who sent it.
+  /// refresh is waiting for it, and neither would ever end. See
+  /// [enclosingRefresh].
   ///
-  /// Compared with the running refresh rather than merely tested for presence:
-  /// what a callback leaves running (a timer, a listener) keeps the zone long
-  /// after the refresh is over, and must go back to refreshing normally.
+  /// Compared with the refresh of this interceptor: another client's refresh
+  /// may well send a request through this one, whose `401` is then refreshed.
   bool get _isInsideRefresh {
     final running = _refreshCompleter;
-    return running != null && identical(Zone.current[_refreshZoneKey], running);
+    return running != null && identical(enclosingRefresh, running);
   }
 
   @override
@@ -318,10 +315,7 @@ class AuthInterceptor extends Interceptor {
 
     // Start a new refresh, marking what it runs — see [_isInsideRefresh].
     final completer = _refreshCompleter = Completer<_RefreshOutcome>();
-    return runZoned(
-      _runRefresh,
-      zoneValues: {_refreshZoneKey: completer},
-    );
+    return runInsideRefresh(completer, _runRefresh);
   }
 
   Future<_RefreshOutcome> _runRefresh() async {

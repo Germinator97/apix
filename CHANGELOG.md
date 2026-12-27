@@ -1,3 +1,11 @@
+## Unreleased
+
+### Fixed
+
+* A token refresh no longer hangs, and every `401` after it, when `onRefresh` or
+  `onTokenRefreshed` sends the request that is waiting for it and deduplication is
+  on, as it is by default with a `cacheConfig`.
+
 ## 6.1.0
 
 ### Added
