@@ -212,6 +212,10 @@ await client.cacheInterceptor?.clearCache();
 > until something removes them, and `FileCacheStorage` keeps them across
 > restarts. Clear them where you clear the tokens.
 >
+> A request already sent when you clear does not write its answer back. The same
+> goes for every invalidation, whichever entry it aims at: that answer reaches its
+> caller and is not kept.
+>
 > `client.cacheInterceptor` is how you reach the invalidation API —
 > `clearCache()`, `invalidateUrl()`, `invalidatePath()` — on the instance the
 > client actually uses. It returns `null` when no `cacheConfig` was given.

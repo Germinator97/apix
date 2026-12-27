@@ -5,6 +5,11 @@
 * A token refresh no longer hangs, and every `401` after it, when `onRefresh` or
   `onTokenRefreshed` sends the request that is waiting for it and deduplication is
   on, as it is by default with a `cacheConfig`.
+* A request in flight when you call `clearCache()` or an `invalidate…` no longer
+  writes its answer back, so a sign-out leaves nothing of the closed account
+  behind. This holds for every request in flight, not only the entry aimed at: its
+  caller gets the answer, but the next read goes to the network again or, offline,
+  finds the older entry.
 
 ## 6.1.0
 
