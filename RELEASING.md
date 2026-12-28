@@ -49,7 +49,10 @@ latest of the dependency range** — which is exactly what the CI matrix does
 6. **Merge into `master`, and prove it adds nothing CI has not seen**: with no
    run on `master`, its tree being develop's is the whole guarantee.
    `git diff --quiet develop master` must exit 0 **before** publishing.
-7. **Publish**: `dart pub publish`, then tag the release (`git tag vX.Y.Z`).
+7. **Push `master`, then tag it and push the tag** (`git tag vX.Y.Z`,
+   `git push origin vX.Y.Z`).
+8. **Publish, last**: `dart pub publish`, once `master` and the tag are pushed and
+   every CI job of step 4 is green.
 
 ## Reproducing the CI matrix locally
 

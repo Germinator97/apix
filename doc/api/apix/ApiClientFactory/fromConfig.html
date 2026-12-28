@@ -113,9 +113,21 @@ final client = ApiClientFactory.fromConfig(config);
   &#47;&#47; body lost, a 401 no longer refreshing. See StatusPreservingTransformer.
   dio.transformer = StatusPreservingTransformer(dio.transformer);
 
-  &#47;&#47; Custom HTTP client adapter (optional)
+  &#47;&#47; Left to the HTTP client, a redirect takes an API key or a session header
+  &#47;&#47; to whatever server it names. Under every interceptor, so that a refresh
+  &#47;&#47; and a replay go through it as well. See RedirectFollower.
+  final redirects = RedirectFollower(
+    credentialHeaders:
+        _withCredentialHeaders(defaultRedactedHeaders, authConfig),
+    baseUrl: () =&gt; dio.options.baseUrl,
+    auth: authConfig,
+  );
   if (httpClientAdapter != null) {
-    dio.httpClientAdapter = httpClientAdapter;
+    dio.httpClientAdapter = RedirectAdapter(httpClientAdapter, redirects);
+  } else if (dio.httpClientAdapter is IOHttpClientAdapter) {
+    &#47;&#47; In a browser dio picks another one, and dart:io&#39;s would throw on every
+    &#47;&#47; request. Redirects are the browser&#39;s own business there.
+    dio.httpClientAdapter = RedirectIOAdapter(redirects);
   }
 
   &#47;&#47; Add multipart interceptor for auto-detection of files
@@ -265,7 +277,7 @@ final client = ApiClientFactory.fromConfig(config);
 <footer>
   <span class="no-break">
     apix
-      6.1.1
+      6.1.2
   </span>
   
 </footer>

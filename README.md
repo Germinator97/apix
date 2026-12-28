@@ -48,7 +48,7 @@ final response = await client.get<Map<String, dynamic>>('/users');
 
 ```yaml
 dependencies:
-  apix: ^6.1.1
+  apix: ^6.1.2
 ```
 
 ```bash
@@ -228,6 +228,13 @@ await client.cacheInterceptor?.clearCache();
 > client actually uses. It returns `null` when no `cacheConfig` was given.
 
 **Which servers receive the token**: all of them, by default. A request whose path is a whole URL ignores `baseUrl` and still carries the token — to a CDN or a partner's API as well. `trustedHosts: const []` keeps it to the origin of `baseUrl`; add the other hosts that need it: `trustedHosts: const ['files.example.com', 'legacy.example.com:8443']`. A `401` from any other server no longer starts a refresh.
+
+**When a server redirects elsewhere**: the header carrying the token, your `refreshHeaders`, `Authorization`, `X-Api-Key`, `Cookie` and `Proxy-Authorization` do not follow a redirect to another scheme, host or port, with or without `trustedHosts`, and a `401` from there starts no refresh. If that server is yours and needs the header, name it in `trustedHosts`: everything but `Cookie` and `Proxy-Authorization` then follows. From `http` to `https` on the same host, default ports, the same ones follow whatever `trustedHosts` says.
+
+- A secret sent under any other name follows every redirect. `Options(followRedirects: false)` follows none, and the `3xx` is an error.
+- `ApiClientFactory` puts this in the HTTP adapter: pass yours as `httpClientAdapter`. Assigned to `client.dio.httpClientAdapter` afterwards, it replaces the protection.
+- It does not apply on the web, where the browser follows the redirects itself.
+- It is tested with dio's `IOHttpClientAdapter`, not on a device with native adapters (Cronet, Cupertino).
 
 **Refresh token queue**: If multiple requests fail with 401, only one refresh is triggered and all requests wait then retry automatically. If refresh fails, `onAuthFailure` is called **once** (not per queued request).
 

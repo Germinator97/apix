@@ -9,6 +9,7 @@ import '../errors/http_exception.dart';
 import '../http/refresh_zone.dart';
 import '../http/transport_failure.dart';
 import 'auth_config.dart';
+import 'redirect_credentials.dart';
 import 'token_provider.dart';
 import 'token_provider_exception.dart';
 
@@ -153,11 +154,13 @@ class AuthInterceptor extends Interceptor {
     try {
       // Never attempt refresh for refresh requests themselves (prevents deadlock)
       // or auth-retried requests (prevents infinite loop), nor for a server the
-      // token was not sent to: its 401 says nothing about the token.
+      // token was not sent to, asked directly or reached through a redirect: its
+      // 401 says nothing about the token.
       if (err.requestOptions.extra[isRefreshRequestKey] == true ||
           err.requestOptions.extra[isAuthRetryKey] == true ||
           _isInsideRefresh ||
-          !_isTrusted(err.requestOptions)) {
+          !_isTrusted(err.requestOptions) ||
+          !_reachedAnswer(err)) {
         handler.next(err);
         return;
       }
@@ -270,6 +273,17 @@ class AuthInterceptor extends Interceptor {
   bool _isTrusted(RequestOptions options) =>
       config.trustedHosts == null ||
       config.trusts(options.uri, baseUrl: dio.options.baseUrl);
+
+  /// Whether the server that answered [err] is one the token may follow to.
+  ///
+  /// Always true without a redirect. See [credentialReachedAnswer].
+  bool _reachedAnswer(DioException err) => credentialReachedAnswer(
+        config.headerName,
+        start: err.requestOptions.uri,
+        redirects: err.response?.redirects ?? const [],
+        baseUrl: dio.options.baseUrl,
+        auth: config,
+      );
 
   /// Whether the token in store is no longer the one [options] was sent with.
   ///

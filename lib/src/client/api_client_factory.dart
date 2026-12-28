@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart' show IOHttpClientAdapter;
 
 import '../auth/auth_config.dart';
 import '../auth/auth_interceptor.dart';
@@ -7,6 +8,7 @@ import '../cache/cache_interceptor.dart';
 import '../cache/deduplication_config.dart';
 import '../cache/deduplication_interceptor.dart';
 import '../errors/error_mapper_interceptor.dart';
+import '../http/redacted_headers.dart';
 import '../http/status_preserving_transformer.dart';
 import '../logging/logger_config.dart';
 import '../logging/logger_interceptor.dart';
@@ -18,6 +20,7 @@ import '../retry/retry_interceptor.dart';
 import 'api_client.dart';
 import 'api_client_config.dart';
 import 'multipart_interceptor.dart';
+import 'redirect_adapter.dart';
 import 'response_validator_interceptor.dart';
 
 /// Factory for creating [ApiClient] instances.
@@ -137,9 +140,21 @@ class ApiClientFactory {
     // body lost, a 401 no longer refreshing. See StatusPreservingTransformer.
     dio.transformer = StatusPreservingTransformer(dio.transformer);
 
-    // Custom HTTP client adapter (optional)
+    // Left to the HTTP client, a redirect takes an API key or a session header
+    // to whatever server it names. Under every interceptor, so that a refresh
+    // and a replay go through it as well. See RedirectFollower.
+    final redirects = RedirectFollower(
+      credentialHeaders:
+          _withCredentialHeaders(defaultRedactedHeaders, authConfig),
+      baseUrl: () => dio.options.baseUrl,
+      auth: authConfig,
+    );
     if (httpClientAdapter != null) {
-      dio.httpClientAdapter = httpClientAdapter;
+      dio.httpClientAdapter = RedirectAdapter(httpClientAdapter, redirects);
+    } else if (dio.httpClientAdapter is IOHttpClientAdapter) {
+      // In a browser dio picks another one, and dart:io's would throw on every
+      // request. Redirects are the browser's own business there.
+      dio.httpClientAdapter = RedirectIOAdapter(redirects);
     }
 
     // Add multipart interceptor for auto-detection of files
@@ -264,6 +279,10 @@ class ApiClientFactory {
   }
 
   /// [redacted] plus the headers [auth] says carry a credential.
+  ///
+  /// From [defaultRedactedHeaders], it is also what a redirect may not take to
+  /// another server. Not from the list an app redacts in its own logs: a log
+  /// setting must not change what is sent.
   ///
   /// An app that sends its token as `X-Session` has already named that header
   /// to apix, in [AuthConfig.headerName]. Expecting it to be named again in

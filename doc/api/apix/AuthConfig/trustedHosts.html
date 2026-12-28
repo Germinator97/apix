@@ -72,7 +72,21 @@ and port — and for the hosts listed. An entry is a host
 (<code>files.example.com</code>, on any port) or a host and a port
 (<code>files.example.com:8443</code>); subdomains are not implied. When <code>baseUrl</code> is
 <code>https</code>, a listed host reached over <code>http</code> does not get the token.</p>
-<p>A header you set on the request yourself is never removed.</p>
+<p>A header you set on the request yourself is sent wherever you send the
+request.</p>
+<p><strong>A redirect is another matter</strong>: the server chose that address, not you.
+<a href="../../apix/AuthConfig/headerName.html">headerName</a>, the <a href="../../apix/AuthConfig/refreshHeaders.html">refreshHeaders</a>, <code>Authorization</code>, <code>X-Api-Key</code>, <code>Cookie</code>
+and <code>Proxy-Authorization</code> do not follow one to another scheme, host or
+port, whoever set them, and a <code>401</code> from there starts no refresh. All but
+the last two still follow to a host of this list and, whatever the list
+says, from <code>http</code> to <code>https</code> on the same host (default ports). A header
+dropped on the way does not come back, even if the chain returns to the
+first server.</p>
+<p>A secret sent under any other name follows every redirect. Set
+<code>followRedirects: false</code> in the <code>Options</code> of a request to follow none: the
+<code>3xx</code> is then an error.</p>
+<p>None of this applies on the web, where the browser follows the redirects
+itself, and it is not tested with native adapters (Cronet, Cupertino).</p>
 </section>
 
       
@@ -107,7 +121,7 @@ and port — and for the hosts listed. An entry is a host
 <footer>
   <span class="no-break">
     apix
-      6.1.1
+      6.1.2
   </span>
   
 </footer>

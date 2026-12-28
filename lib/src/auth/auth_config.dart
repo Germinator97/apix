@@ -241,7 +241,24 @@ class AuthConfig {
   /// (`files.example.com:8443`); subdomains are not implied. When `baseUrl` is
   /// `https`, a listed host reached over `http` does not get the token.
   ///
-  /// A header you set on the request yourself is never removed.
+  /// A header you set on the request yourself is sent wherever you send the
+  /// request.
+  ///
+  /// **A redirect is another matter**: the server chose that address, not you.
+  /// [headerName], the [refreshHeaders], `Authorization`, `X-Api-Key`, `Cookie`
+  /// and `Proxy-Authorization` do not follow one to another scheme, host or
+  /// port, whoever set them, and a `401` from there starts no refresh. All but
+  /// the last two still follow to a host of this list and, whatever the list
+  /// says, from `http` to `https` on the same host (default ports). A header
+  /// dropped on the way does not come back, even if the chain returns to the
+  /// first server.
+  ///
+  /// A secret sent under any other name follows every redirect. Set
+  /// `followRedirects: false` in the `Options` of a request to follow none: the
+  /// `3xx` is then an error.
+  ///
+  /// None of this applies on the web, where the browser follows the redirects
+  /// itself, and it is not tested with native adapters (Cronet, Cupertino).
   final List<String>? trustedHosts;
 
   /// Creates an [AuthConfig].

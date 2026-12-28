@@ -105,7 +105,8 @@ void main() async {
     authConfig: AuthConfig(
       tokenProvider: tokenProvider,
       // (v6.1.0+) Keeps the token to the origin of baseUrl and these hosts, for
-      // an app that also calls whole URLs elsewhere. Unset, it goes everywhere.
+      // an app that also calls whole URLs elsewhere. Unset, it goes to every URL
+      // you call but, since v6.1.2, not along a redirect to another host.
       trustedHosts: const ['files.example.com'],
       // Simplified refresh flow (recommended)
       refreshEndpoint: '/auth/refresh',

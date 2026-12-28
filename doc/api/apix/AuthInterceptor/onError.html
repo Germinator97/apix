@@ -103,11 +103,13 @@ void onError(
   try {
     &#47;&#47; Never attempt refresh for refresh requests themselves (prevents deadlock)
     &#47;&#47; or auth-retried requests (prevents infinite loop), nor for a server the
-    &#47;&#47; token was not sent to: its 401 says nothing about the token.
+    &#47;&#47; token was not sent to, asked directly or reached through a redirect: its
+    &#47;&#47; 401 says nothing about the token.
     if (err.requestOptions.extra[isRefreshRequestKey] == true ||
         err.requestOptions.extra[isAuthRetryKey] == true ||
         _isInsideRefresh ||
-        !_isTrusted(err.requestOptions)) {
+        !_isTrusted(err.requestOptions) ||
+        !_reachedAnswer(err)) {
       handler.next(err);
       return;
     }
@@ -242,7 +244,7 @@ void onError(
 <footer>
   <span class="no-break">
     apix
-      6.1.1
+      6.1.2
   </span>
   
 </footer>
