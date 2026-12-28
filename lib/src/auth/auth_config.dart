@@ -256,6 +256,9 @@ class AuthConfig {
   /// A secret sent under any other name follows every redirect. Set
   /// `followRedirects: false` in the `Options` of a request to follow none: the
   /// `3xx` is then an error.
+  ///
+  /// None of this applies on the web, where the browser follows the redirects
+  /// itself, and it is not tested with native adapters (Cronet, Cupertino).
   final List<String>? trustedHosts;
 
   /// Creates an [AuthConfig].

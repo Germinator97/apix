@@ -233,6 +233,7 @@ await client.cacheInterceptor?.clearCache();
 
 - A secret sent under any other name follows every redirect. `Options(followRedirects: false)` follows none, and the `3xx` is an error.
 - `ApiClientFactory` puts this in the HTTP adapter: pass yours as `httpClientAdapter`. Assigned to `client.dio.httpClientAdapter` afterwards, it replaces the protection.
+- It does not apply on the web, where the browser follows the redirects itself.
 - It is tested with dio's `IOHttpClientAdapter`, not on a device with native adapters (Cronet, Cupertino).
 
 **Refresh token queue**: If multiple requests fail with 401, only one refresh is triggered and all requests wait then retry automatically. If refresh fails, `onAuthFailure` is called **once** (not per queued request).
