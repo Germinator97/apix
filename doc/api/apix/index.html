@@ -582,6 +582,14 @@ therefore how it must be turned back.
 has happened during requests.
 </dd>
 
+          <dt id="EvictionReason">
+  <span class="name "><a href="../apix/EvictionReason.html">EvictionReason</a></span> 
+
+</dt>
+<dd>
+  Why a storage limit chased an entry out, or kept it out.
+</dd>
+
           <dt id="LogLevel">
   <span class="name "><a href="../apix/LogLevel.html">LogLevel</a></span> 
 
@@ -648,6 +656,16 @@ has happened during requests.
 </dt>
 <dd>
   Provenance of a response: cache or network, fresh or stale.
+</dd>
+
+          <dt id="IdempotencyKeyExtension">
+  <span class="name "><a href="../apix/IdempotencyKeyExtension.html">IdempotencyKeyExtension</a></span>
+  on <a href="https://pub.dev/documentation/dio/5.11.1/dio/Options-class.html">Options</a>
+  
+
+</dt>
+<dd>
+  Extension to send an idempotency key with a write.
 </dd>
 
           <dt id="LoggerRequestExtension">
@@ -817,6 +835,21 @@ has happened during requests.
   </dt>
   <dd>
     Signature for <a href="../apix/CacheConfig/onCacheError.html">CacheConfig.onCacheError</a>.
+    
+
+  </dd>
+
+          
+  <dt id="CacheEvictionCallback" class="callable">
+    <span class="name"><a href="../apix/CacheEvictionCallback.html">CacheEvictionCallback</a></span><span class="signature">
+      <span class="returntype parameter">= void Function<span class="signature">(<span class="parameter" id="param-key"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/String-class.html">String</a></span> <span class="parameter-name">key</span>, </span><span class="parameter" id="param-reason"><span class="type-annotation"><a href="../apix/EvictionReason.html">EvictionReason</a></span> <span class="parameter-name">reason</span></span>)</span></span>
+    </span>
+    
+
+  </dt>
+  <dd>
+    Signature for the <code>onEviction</code> of <code>InMemoryCacheStorage</code> and
+<code>FileCacheStorage</code>.
     
 
   </dd>
@@ -1147,7 +1180,7 @@ cannot rebuild its body.
 <footer>
   <span class="no-break">
     apix
-      6.1.2
+      6.2.0
   </span>
   
 </footer>

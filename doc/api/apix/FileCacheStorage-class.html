@@ -88,6 +88,7 @@ either, and does not sweep: reading must not delete.</li>
 unlike <a href="../apix/InMemoryCacheStorage-class.html">InMemoryCacheStorage</a>: a process cache disappears when the app
 closes, a disk cache does not. Left unbounded, this one would grow for
 the lifetime of the install.</li>
+<li><a href="../apix/FileCacheStorage/maxBytes.html">maxBytes</a> caps what they weigh, and is off by default.</li>
 </ul>
 </section>
 
@@ -118,7 +119,7 @@ the lifetime of the install.</li>
     <h2>Constructors</h2>
     <dl class="constructor-summary-list">
         <dt id="FileCacheStorage.new" class="callable">
-          <span class="name"><a href="../apix/FileCacheStorage/FileCacheStorage.html">FileCacheStorage</a></span><span class="signature">(<span class="parameter" id="param-directory"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-io/Directory-class.html">Directory</a></span> <span class="parameter-name">directory</span>, {</span><span class="parameter" id="param-maxEntries"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">maxEntries</span> = <span class="default-value">200</span></span>})</span>
+          <span class="name"><a href="../apix/FileCacheStorage/FileCacheStorage.html">FileCacheStorage</a></span><span class="signature">(<span class="parameter" id="param-directory"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-io/Directory-class.html">Directory</a></span> <span class="parameter-name">directory</span>, {</span><span class="parameter" id="param-maxEntries"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">maxEntries</span> = <span class="default-value">200</span>, </span><span class="parameter" id="param-maxBytes"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">maxBytes</span>, </span><span class="parameter" id="param-onEviction"><span class="type-annotation"><a href="../apix/CacheEvictionCallback.html">CacheEvictionCallback</a>?</span> <span class="parameter-name">onEviction</span></span>})</span>
         </dt>
         <dd>
           Creates a <a href="../apix/FileCacheStorage-class.html">FileCacheStorage</a> writing into <code>directory</code>.
@@ -155,6 +156,19 @@ the lifetime of the install.</li>
 
 </dd>
 
+        <dt id="maxBytes" class="property">
+  <span class="name"><a href="../apix/FileCacheStorage/maxBytes.html">maxBytes</a></span>
+  <span class="signature">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span>
+  
+
+</dt>
+<dd>
+  Maximum total size of the entries on disk, in bytes. <code>null</code>, the default,
+sets no limit.
+  <div class="features"><span class="feature">final</span></div>
+
+</dd>
+
         <dt id="maxEntries" class="property">
   <span class="name"><a href="../apix/FileCacheStorage/maxEntries.html">maxEntries</a></span>
   <span class="signature">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span>
@@ -163,6 +177,18 @@ the lifetime of the install.</li>
 </dt>
 <dd>
   Maximum number of entries kept on disk. <code>null</code> disables the cap.
+  <div class="features"><span class="feature">final</span></div>
+
+</dd>
+
+        <dt id="onEviction" class="property">
+  <span class="name"><a href="../apix/FileCacheStorage/onEviction.html">onEviction</a></span>
+  <span class="signature">&#8594; <a href="../apix/CacheEvictionCallback.html">CacheEvictionCallback</a>?</span>
+  
+
+</dt>
+<dd>
+  Called for each entry a limit evicts or refuses — see <a href="../apix/EvictionReason.html">EvictionReason</a>.
   <div class="features"><span class="feature">final</span></div>
 
 </dd>
@@ -368,7 +394,7 @@ the lifetime of the install.</li>
 <footer>
   <span class="no-break">
     apix
-      6.1.2
+      6.2.0
   </span>
   
 </footer>

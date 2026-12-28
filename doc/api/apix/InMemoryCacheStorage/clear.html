@@ -77,6 +77,8 @@
   <pre class="language-dart"><code class="language-dart">@override
 Future&lt;void&gt; clear() async {
   _cache.clear();
+  _sizes.clear();
+  _totalBytes = 0;
 }</code></pre>
 </section>
 
@@ -105,7 +107,7 @@ Future&lt;void&gt; clear() async {
 <footer>
   <span class="no-break">
     apix
-      6.1.2
+      6.2.0
   </span>
   
 </footer>

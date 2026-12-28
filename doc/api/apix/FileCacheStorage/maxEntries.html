@@ -68,8 +68,8 @@ first, then the least recently written ones.</p>
 <p>Disabling it is a deliberate choice, not a default: an unbounded cache on
 disk keeps every response the app has ever made until something else
 clears it. Bounding by <strong>count</strong> is a coarse proxy for size — one entry
-holds one response body, so a few large payloads still add up. Size-aware
-eviction is tracked separately.</p>
+holds one response body, so a few large payloads still add up: see
+<a href="../../apix/FileCacheStorage/maxBytes.html">maxBytes</a>.</p>
 </section>
 
       
@@ -104,7 +104,7 @@ eviction is tracked separately.</p>
 <footer>
   <span class="no-break">
     apix
-      6.1.2
+      6.2.0
   </span>
   
 </footer>

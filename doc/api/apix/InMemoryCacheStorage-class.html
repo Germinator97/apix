@@ -56,8 +56,8 @@
 <section class="desc markdown">
   <p>In-memory implementation of <a href="../apix/CacheStorage-class.html">CacheStorage</a>.</p>
 <p>Suitable for testing and short-lived caches that don't need persistence.</p>
-<p>When <a href="../apix/InMemoryCacheStorage/maxEntries.html">maxEntries</a> is set, the oldest entries are evicted when the limit
-is exceeded (FIFO eviction).</p>
+<p>When <a href="../apix/InMemoryCacheStorage/maxEntries.html">maxEntries</a> or <a href="../apix/InMemoryCacheStorage/maxBytes.html">maxBytes</a> is set, the oldest entries are evicted when
+the limit is exceeded (FIFO eviction), expired ones first.</p>
 </section>
 
 
@@ -87,10 +87,10 @@ is exceeded (FIFO eviction).</p>
     <h2>Constructors</h2>
     <dl class="constructor-summary-list">
         <dt id="InMemoryCacheStorage.new" class="callable">
-          <span class="name"><a href="../apix/InMemoryCacheStorage/InMemoryCacheStorage.html">InMemoryCacheStorage</a></span><span class="signature">({<span class="parameter" id="param-maxEntries"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">maxEntries</span></span>})</span>
+          <span class="name"><a href="../apix/InMemoryCacheStorage/InMemoryCacheStorage.html">InMemoryCacheStorage</a></span><span class="signature">({<span class="parameter" id="param-maxEntries"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">maxEntries</span>, </span><span class="parameter" id="param-maxBytes"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">maxBytes</span>, </span><span class="parameter" id="param-onEviction"><span class="type-annotation"><a href="../apix/CacheEvictionCallback.html">CacheEvictionCallback</a>?</span> <span class="parameter-name">onEviction</span></span>})</span>
         </dt>
         <dd>
-          Creates an <a href="../apix/InMemoryCacheStorage-class.html">InMemoryCacheStorage</a> with an optional size limit.
+          Creates an <a href="../apix/InMemoryCacheStorage-class.html">InMemoryCacheStorage</a> with optional limits.
         </dd>
     </dl>
   </section>
@@ -124,6 +124,18 @@ is exceeded (FIFO eviction).</p>
 
 </dd>
 
+        <dt id="maxBytes" class="property">
+  <span class="name"><a href="../apix/InMemoryCacheStorage/maxBytes.html">maxBytes</a></span>
+  <span class="signature">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span>
+  
+
+</dt>
+<dd>
+  Maximum total weight of the entries, in bytes. <code>null</code> means unlimited.
+  <div class="features"><span class="feature">final</span></div>
+
+</dd>
+
         <dt id="maxEntries" class="property">
   <span class="name"><a href="../apix/InMemoryCacheStorage/maxEntries.html">maxEntries</a></span>
   <span class="signature">&#8594; <a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span>
@@ -132,6 +144,18 @@ is exceeded (FIFO eviction).</p>
 </dt>
 <dd>
   Maximum number of entries to keep. <code>null</code> means unlimited.
+  <div class="features"><span class="feature">final</span></div>
+
+</dd>
+
+        <dt id="onEviction" class="property">
+  <span class="name"><a href="../apix/InMemoryCacheStorage/onEviction.html">onEviction</a></span>
+  <span class="signature">&#8594; <a href="../apix/CacheEvictionCallback.html">CacheEvictionCallback</a>?</span>
+  
+
+</dt>
+<dd>
+  Called for each entry a limit evicts or refuses — see <a href="../apix/EvictionReason.html">EvictionReason</a>.
   <div class="features"><span class="feature">final</span></div>
 
 </dd>
@@ -337,7 +361,7 @@ is exceeded (FIFO eviction).</p>
 <footer>
   <span class="no-break">
     apix
-      6.1.2
+      6.2.0
   </span>
   
 </footer>

@@ -81,9 +81,7 @@ or contain wildcards using '<em>' (e.g., 'GET:</em>/users/*').</p>
   <pre class="language-dart"><code class="language-dart">@override
 Future&lt;int&gt; removeWhere(bool Function(String key) predicate) async {
   final keysToRemove = _cache.keys.where(predicate).toList();
-  for (final key in keysToRemove) {
-    _cache.remove(key);
-  }
+  keysToRemove.forEach(_drop);
   return keysToRemove.length;
 }</code></pre>
 </section>
@@ -113,7 +111,7 @@ Future&lt;int&gt; removeWhere(bool Function(String key) predicate) async {
 <footer>
   <span class="no-break">
     apix
-      6.1.2
+      6.2.0
   </span>
   
 </footer>

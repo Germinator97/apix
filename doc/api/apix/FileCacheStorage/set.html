@@ -77,32 +77,14 @@
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">@override
-Future&lt;void&gt; set(String key, CacheEntry entry) async {
-  if (!directory.existsSync()) {
-    await directory.create(recursive: true);
-  }
-  final file = _fileFor(key);
-  &#47;&#47; The original key is stored alongside the entry: the filename is a
-  &#47;&#47; digest, so it cannot be reversed, and [keys] would have nothing to
-  &#47;&#47; return without it.
-  final payload = jsonEncode({&#39;key&#39;: key, &#39;entry&#39;: entry.toJson()});
+Future&lt;void&gt; set(String key, CacheEntry entry) {
+  if (maxBytes == null) return _write(key, entry);
 
-  &#47;&#47; Write then rename, so a concurrent reader sees either the old entry or
-  &#47;&#47; the new one — never a truncated file. The counter keeps two concurrent
-  &#47;&#47; writes to the same key off each other&#39;s temporary file.
-  final digest = file.uri.pathSegments.last.replaceAll(&#39;.json&#39;, &#39;&#39;);
-  final temp = File(
-    &#39;${directory.path}${Platform.pathSeparator}&#39;
-    &#39;$digest.$_writerId-${_writeCounter++}.tmp&#39;,
-  );
-  await temp.writeAsString(payload, flush: true);
-  await temp.rename(file.path);
-
-  &#47;&#47; Counted optimistically: overwriting an existing key inflates this, which
-  &#47;&#47; only costs an extra scan. Under-counting would be the dangerous
-  &#47;&#47; direction, since it would skip an eviction that was due.
-  if (_knownCount != null) _knownCount = _knownCount! + 1;
-  await _evictIfNeeded();
+  &#47;&#47; One write at a time under a byte limit: two evictions side by side would
+  &#47;&#47; each work from a total the other is changing.
+  final write = _lastWrite.then((_) =&gt; _write(key, entry));
+  _lastWrite = write.then((_) {}, onError: (Object _) {});
+  return write;
 }</code></pre>
 </section>
 
@@ -131,7 +113,7 @@ Future&lt;void&gt; set(String key, CacheEntry entry) async {
 <footer>
   <span class="no-break">
     apix
-      6.1.2
+      6.2.0
   </span>
   
 </footer>

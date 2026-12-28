@@ -97,7 +97,7 @@ final response = await client.get&lt;Map&lt;String, dynamic&gt;&gt;('/users');
 <hr>
 <h2 id="installation">Installation</h2>
 <pre class="language-yaml"><code class="language-yaml">dependencies:
-  apix: ^6.1.2
+  apix: ^6.2.0
 </code></pre>
 <pre class="language-bash"><code class="language-bash">flutter pub get
 </code></pre>
@@ -267,7 +267,7 @@ at the next login.</p>
 client actually uses. It returns <code>null</code> when no <code>cacheConfig</code> was given.</p>
 </blockquote>
 <p><strong>Which servers receive the token</strong>: all of them, by default. A request whose path is a whole URL ignores <code>baseUrl</code> and still carries the token — to a CDN or a partner's API as well. <code>trustedHosts: const []</code> keeps it to the origin of <code>baseUrl</code>; add the other hosts that need it: <code>trustedHosts: const ['files.example.com', 'legacy.example.com:8443']</code>. A <code>401</code> from any other server no longer starts a refresh.</p>
-<p><strong>When a server redirects elsewhere</strong>: the header carrying the token, your <code>refreshHeaders</code>, <code>Authorization</code>, <code>X-Api-Key</code>, <code>Cookie</code> and <code>Proxy-Authorization</code> do not follow a redirect to another scheme, host or port, with or without <code>trustedHosts</code>, and a <code>401</code> from there starts no refresh. If that server is yours and needs the header, name it in <code>trustedHosts</code>: everything but <code>Cookie</code> and <code>Proxy-Authorization</code> then follows. From <code>http</code> to <code>https</code> on the same host, default ports, the same ones follow whatever <code>trustedHosts</code> says.</p>
+<p><strong>When a server redirects elsewhere</strong>: the header carrying the token, your <code>refreshHeaders</code>, <code>Authorization</code>, <code>X-Api-Key</code>, <code>Cookie</code> and <code>Proxy-Authorization</code> do not follow a redirect to another scheme, host or port, with or without <code>trustedHosts</code>, and a <code>401</code> from there starts no refresh. If that server is yours and needs the header, name it in <code>trustedHosts</code>: everything but <code>Cookie</code> and <code>Proxy-Authorization</code> then follows, never from <code>https</code> to <code>http</code>. From <code>http</code> to <code>https</code> on the same host, default ports, the same ones follow whatever <code>trustedHosts</code> says.</p>
 <ul>
 <li>A secret sent under any other name follows every redirect. <code>Options(followRedirects: false)</code> follows none, and the <code>3xx</code> is an error.</li>
 <li><code>ApiClientFactory</code> puts this in the HTTP adapter: pass yours as <code>httpClientAdapter</code>. Assigned to <code>client.dio.httpClientAdapter</code> afterwards, it replaces the protection.</li>
@@ -573,14 +573,11 @@ final response = await client.get&lt;Map&lt;String, dynamic&gt;&gt;(
 );
 
 // Force-retry a non-idempotent request that is safe to replay
-// (e.g. a POST protected by an Idempotency-Key)
+// (e.g. a POST protected by an idempotency key, see below)
 final order = await client.post&lt;Map&lt;String, dynamic&gt;&gt;(
   '/orders',
   data: payload,
-  options: Options(
-    headers: {'Idempotency-Key': idempotencyKey},
-    extra: {forceRetryKey: true},
-  ),
+  options: Options(extra: {forceRetryKey: true}).withIdempotencyKey(key),
 );
 </code></pre>
 <p><strong>Method-aware retry (idempotency)</strong>: retry only replays requests whose method is in <code>retryableMethods</code>, which defaults to the <strong>idempotent</strong> methods per RFC 7231 §4.2.2 (<code>GET, HEAD, OPTIONS, TRACE, PUT, DELETE</code>). <strong><code>POST</code> and <code>PATCH</code> are excluded by default</strong> — replaying them after a <code>5xx</code> that the server may already have committed (e.g. a gateway <code>502</code>/<code>504</code>) would duplicate the side effect (the same order placed twice). To retry a non-idempotent request that is provably safe to replay, opt in per request with <code>forceRetryKey</code> (or <code>RequestOptions.forceRetry()</code>); it overrides the method guard only.</p>
@@ -592,6 +589,43 @@ uniformly across ±20 % of itself. Set <code>jitter: 0.0</code> for the strictly
 deterministic sequence — and note that any test asserting an exact delay needs
 it. A server-named <code>Retry-After</code> is never jittered.</p>
 <p><strong><code>Retry-After</code> header (RFC 7231 §7.1.3)</strong>: when <code>respectRetryAfter</code> is <code>true</code> (default), responses carrying a <code>Retry-After</code> header — typically on <code>429 Too Many Requests</code> or <code>503 Service Unavailable</code> — are honored. Both delta-seconds (<code>"60"</code>) and HTTP-date (<code>"Wed, 21 Oct 2026 07:28:00 GMT"</code>) formats are parsed. The resolved delay is capped at <code>maxDelayMs</code>. Falls back to exponential backoff if the header is absent or malformed.</p>
+<h4 id="idempotency-keys--withidempotencykey">Idempotency keys — <code>withIdempotencyKey()</code></h4>
+<p>A write can reach the server twice: the app is killed before the answer and sends
+it again, the user taps twice, a retry follows a <code>502</code>. A server that honours the
+<code>Idempotency-Key</code> header carries it out once:</p>
+<pre class="language-dart"><code class="language-dart">// One key per operation. Keep it until the operation is settled.
+final key = ApiClient.generateIdempotencyKey(); // a random UUID v4
+
+final order = await client.postAndDecode(
+  '/orders',
+  payload,
+  Order.fromJson,
+  options: Options().withIdempotencyKey(key),
+);
+</code></pre>
+<p>It goes with every method that takes <code>options</code>, and replaces an <code>Idempotency-Key</code>
+already in their headers. A blank key, or one that is not printable ASCII on a
+single line, throws an <code>ArgumentError</code>.</p>
+<p><strong>The key does not enable a retry.</strong> A <code>POST</code> or a <code>PATCH</code> with a key alone is not
+retried on a <code>5xx</code>. To have it retried, ask with <code>forceRetry()</code>, which at the call
+site is <code>Options(extra: {forceRetryKey: true})</code>. Every attempt carries the same key,
+as do the retries a <code>PUT</code> or a <code>DELETE</code> gets by default and the replay that follows
+a token refresh.</p>
+<p><strong>The key is not redacted by default.</strong> It appears in clear in the headers the
+logger prints and in the context the error tracker receives. To withhold it, add the
+header to the <code>redactedHeaders</code> of your <code>LoggerConfig</code> and of your
+<code>ErrorTrackingConfig</code>; the list replaces the default one, so repeat that:</p>
+<pre class="language-dart"><code class="language-dart">redactedHeaders: [...const LoggerConfig().redactedHeaders, 'Idempotency-Key'],
+</code></pre>
+<p><strong>If you extended deduplication to <code>POST</code></strong>: two concurrent requests with the same
+body are one, even under two different keys. The second caller gets the answer of
+the first, and its key is never sent. To tell them apart, add the header to the
+<code>varyHeaders</code> of the <code>DeduplicationConfig</code> or <code>CacheConfig</code> that lists <code>POST</code>:</p>
+<pre class="language-dart"><code class="language-dart">deduplicationConfig: const DeduplicationConfig(
+  methods: ['GET', 'POST'],
+  varyHeaders: ['Authorization', 'Idempotency-Key'],
+),
+</code></pre>
 <hr>
 <h3 id="-smart-caching">💾 Smart Caching</h3>
 <pre class="language-dart"><code class="language-dart">final client = ApiClientFactory.create(
@@ -753,8 +787,8 @@ anyone finds out.</p>
 <pre class="language-dart"><code class="language-dart">final removed = await client.cacheInterceptor!.evictExpired();
 </code></pre>
 <p>Worth calling at logout or on a memory-pressure signal; not worth calling
-routinely, since <code>FileCacheStorage</code> bounds itself by count and an expired entry
-is still what serves the user when the network is gone.</p>
+routinely, since <code>FileCacheStorage</code> bounds itself and an expired entry is still
+what serves the user when the network is gone.</p>
 <h4 id="the-ttl-is-a-guarantee">The TTL is a guarantee</h4>
 <p><code>defaultTtl</code> is enforced by the interceptor, not by the storage backend — a
 custom <code>CacheStorage</code> cannot weaken it by forgetting to filter. Backends just
@@ -779,6 +813,52 @@ final client = ApiClientFactory.create(
 or personal data you would not write to a log. Prefer a cache
 directory the OS may purge over a backed-up documents directory.</p>
 </blockquote>
+<h4 id="bounding-the-cache--maxbytes-and-oneviction">Bounding the cache — <code>maxBytes</code> and <code>onEviction</code></h4>
+<p><code>FileCacheStorage</code> keeps 200 entries unless told otherwise, <code>InMemoryCacheStorage</code>
+as many as come. A count says little about size, so both also take <code>maxBytes</code>, off
+by default:</p>
+<pre class="language-dart"><code class="language-dart">storage: FileCacheStorage(
+  Directory('${dir.path}/apix_cache'),
+  maxBytes: 20 * 1024 * 1024, // along with the 200 entries, not instead
+  onEviction: (key, reason) =&gt; analytics.count('cache.${reason.name}'),
+),
+</code></pre>
+<p>Past a limit, expired entries go first, then the oldest. An entry larger than
+<code>maxBytes</code> on its own is not stored, and the one it was to replace is removed: its
+callers keep getting their response, from the network.</p>
+<p><code>maxBytes</code> counts the serialized text of the entries (key, body and headers as
+UTF-8 JSON, the size of the file on disk), not the memory they take; under
+<code>EncryptedCacheStorage</code> it counts the encrypted text. There, set the limits on the
+<code>delegate</code>, and expect fewer entries for the same <code>maxBytes</code>.</p>
+<p><code>onEviction</code> is told of what a limit removed or refused, never of what you removed
+yourself (<code>clearCache()</code>, an invalidation). The key it receives holds the query
+values in clear.</p>
+<table>
+<thead>
+<tr>
+<th><code>EvictionReason</code></th>
+<th>The entry</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>expired</code></td>
+<td>was past its TTL, and went first</td>
+</tr>
+<tr>
+<td><code>maxEntriesExceeded</code></td>
+<td>was the oldest, with too many entries</td>
+</tr>
+<tr>
+<td><code>maxBytesExceeded</code></td>
+<td>was the oldest, with too many bytes</td>
+</tr>
+<tr>
+<td><code>oversized</code></td>
+<td>was larger than <code>maxBytes</code> on its own, and was not stored</td>
+</tr>
+</tbody>
+</table>
 <hr>
 <h3 id="-deduplication-without-a-cache">🔗 Deduplication without a cache</h3>
 <p>Deduplication collapses identical concurrent requests into one call. It says
@@ -1822,6 +1902,11 @@ read. Named here because the signature alone does not.</p>
 <td><code>operation</code> (<code>CacheOperation</code>), <code>key</code>, <code>error</code>, <code>stackTrace</code></td>
 </tr>
 <tr>
+<td><code>onEviction</code>, on the storage</td>
+<td><code>String</code>, <code>EvictionReason</code></td>
+<td>the key, and why a limit removed or refused its entry</td>
+</tr>
+<tr>
 <td><code>SecureStorageService.onBeforeRecoveryDelete</code></td>
 <td><code>SecureStorageRecovery</code></td>
 <td><code>operation</code> (<code>SecureStorageOperation</code>), <code>key</code>, <code>error</code>, <code>isFullWipe</code></td>
@@ -1953,7 +2038,7 @@ an error.</p>
 <footer>
   <span class="no-break">
     apix
-      6.1.2
+      6.2.0
   </span>
   
 </footer>

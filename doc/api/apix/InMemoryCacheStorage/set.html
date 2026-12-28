@@ -78,8 +78,19 @@
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">@override
 Future&lt;void&gt; set(String key, CacheEntry entry) async {
+  final limit = maxBytes;
+  if (limit != null) {
+    final size = cacheRecordSize(encodeCacheRecord(key, entry));
+    if (size &gt; limit) {
+      _drop(key);
+      notifyEviction(onEviction, key, EvictionReason.oversized);
+      return;
+    }
+    _totalBytes += size - (_sizes[key] ?? 0);
+    _sizes[key] = size;
+  }
   _cache[key] = entry;
-  _evictIfNeeded();
+  _evictIfNeeded(key);
 }</code></pre>
 </section>
 
@@ -108,7 +119,7 @@ Future&lt;void&gt; set(String key, CacheEntry entry) async {
 <footer>
   <span class="no-break">
     apix
-      6.1.2
+      6.2.0
   </span>
   
 </footer>

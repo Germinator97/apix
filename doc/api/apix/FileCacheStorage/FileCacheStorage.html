@@ -56,6 +56,8 @@
       
       <span class="name ">FileCacheStorage</span>(<wbr><ol class="parameter-list"> <li><span class="parameter" id="param-directory"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-io/Directory-class.html">Directory</a></span> <span class="parameter-name">directory</span>, {</span></li>
 <li><span class="parameter" id="param-maxEntries"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">maxEntries</span> = <span class="default-value">200</span>, </span></li>
+<li><span class="parameter" id="param-maxBytes"><span class="type-annotation"><a href="https://api.flutter.dev/flutter/dart-core/int-class.html">int</a>?</span> <span class="parameter-name">maxBytes</span>, </span></li>
+<li><span class="parameter" id="param-onEviction"><span class="type-annotation"><a href="../../apix/CacheEvictionCallback.html">CacheEvictionCallback</a>?</span> <span class="parameter-name">onEviction</span>, </span></li>
 </ol>})
     </section>
     
@@ -67,9 +69,15 @@
     
 <section class="summary source-code" id="source">
   <h2><span>Implementation</span></h2>
-  <pre class="language-dart"><code class="language-dart">FileCacheStorage(this.directory, {this.maxEntries = 200})
-    : assert(maxEntries == null || maxEntries &gt; 0,
-          &#39;maxEntries must be positive, or null to disable the cap&#39;);</code></pre>
+  <pre class="language-dart"><code class="language-dart">FileCacheStorage(
+  this.directory, {
+  this.maxEntries = 200,
+  this.maxBytes,
+  this.onEviction,
+})  : assert(maxEntries == null || maxEntries &gt; 0,
+          &#39;maxEntries must be positive, or null to disable the cap&#39;),
+      assert(maxBytes == null || maxBytes &gt; 0,
+          &#39;maxBytes must be positive, or null to disable the limit&#39;);</code></pre>
 </section>
 
 
@@ -97,7 +105,7 @@
 <footer>
   <span class="no-break">
     apix
-      6.1.2
+      6.2.0
   </span>
   
 </footer>
