@@ -22,6 +22,10 @@
 * A `401` from a server reached through a redirect the token may not follow no longer
   starts a refresh.
 
+### Docs
+
+* README and `AuthConfig.trustedHosts`: what follows a redirect and what does not.
+
 ## 6.1.1
 
 ### Fixed
