@@ -248,10 +248,10 @@ class AuthConfig {
   /// [headerName], the [refreshHeaders], `Authorization`, `X-Api-Key`, `Cookie`
   /// and `Proxy-Authorization` do not follow one to another scheme, host or
   /// port, whoever set them, and a `401` from there starts no refresh. All but
-  /// the last two still follow to a host of this list and, whatever the list
-  /// says, from `http` to `https` on the same host (default ports). A header
-  /// dropped on the way does not come back, even if the chain returns to the
-  /// first server.
+  /// the last two still follow to a host of this list, but never from `https`
+  /// to `http`. Whatever the list says, they follow from `http` to `https` on
+  /// one and the same host (default ports). A header dropped on the way does not
+  /// come back, even if the chain returns to the first server.
   ///
   /// A secret sent under any other name follows every redirect. Set
   /// `followRedirects: false` in the `Options` of a request to follow none: the

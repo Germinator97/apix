@@ -8,6 +8,13 @@
 * `Options.withIdempotencyKey` and `ApiClient.generateIdempotencyKey()`. The key
   does not enable a retry: pair it with `forceRetry()`.
 
+### Docs
+
+* README and `AuthConfig.trustedHosts`: a listed host never receives a header from
+  `https` to `http`. Nothing changes in the code.
+* 6.1.2 says Dart dropped `Authorization` towards every host of `trustedHosts`: it
+  already sent it to a subdomain of the first server, same scheme and port.
+
 ## 6.1.2
 
 ### Fixed

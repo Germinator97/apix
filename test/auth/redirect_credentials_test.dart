@@ -121,6 +121,18 @@ void main() {
       }
     });
 
+    test('from http to https, on any host and not only the one of baseUrl', () {
+      for (final header in ['Authorization', 'X-Session', 'X-Api-Key']) {
+        for (final trusted in lists) {
+          expect(
+              follows(header, 'http://partner.test/a', 'https://partner.test/a',
+                  trusted: trusted),
+              isTrue,
+              reason: '$header, trustedHosts: $trusted');
+        }
+      }
+    });
+
     test('http to https is the same host, on the default ports, and no more',
         () {
       for (final (from, to) in [

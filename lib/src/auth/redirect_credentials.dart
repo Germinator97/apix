@@ -10,8 +10,9 @@ import 'auth_config.dart';
 ///
 /// `authorization` is left out on purpose, and this is the only place that says
 /// so: it follows to a host of `trustedHosts`, and from `http` to `https` on
-/// the same host, like any other header carrying the token — dart:io drops it
-/// in both cases. Adding it here is all it takes to drop it as well.
+/// the same host, like any other header carrying the token. dart:io drops it in
+/// both cases, unless the listed host is a subdomain of the first, on the same
+/// scheme and port. Adding it here is all it takes to drop it as well.
 const Set<String> singleServerCredentials = {
   'cookie',
   'cookie2',
