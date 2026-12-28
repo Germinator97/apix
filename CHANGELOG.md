@@ -1,3 +1,25 @@
+## Unreleased
+
+### Fixed
+
+* A redirect to another server (scheme, host or port) no longer takes your
+  credentials there, with or without `trustedHosts`: the header `headerName` names,
+  `refreshHeaders`, `Authorization`, `X-Api-Key`, `Cookie` and
+  `Proxy-Authorization`. If that server is yours and needs one, name it in
+  `trustedHosts`: all but the last two then follow. A secret under any other name
+  still follows.
+* `Authorization` now follows a redirect to a host of `trustedHosts` and, without
+  `trustedHosts`, from `http` to `https` on the same host (default ports). Dart
+  dropped it in both cases.
+* On a request that carries one of those headers, apix follows the redirects itself.
+  `Response.realUri` and `redirects` are always whole addresses; `validateCertificate`
+  is called for each server; the second server out of reach is a
+  `ConnectionException` or a `TimeoutException`, no longer a plain `ApiException`; a
+  `3xx` scripted by a fake adapter is followed.
+* `client.dio.httpClientAdapter` is no longer the very object passed as
+  `httpClientAdapter`. The default one is still an `IOHttpClientAdapter`; assigning
+  another after creation removes the protection above.
+
 ## 6.1.1
 
 ### Fixed
