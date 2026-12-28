@@ -37,6 +37,60 @@ typedef StorageBuilder = CacheStorage Function({
   CacheEvictionCallback? onEviction,
 });
 
+/// A directory whose files behave as on APFS (macOS, iOS): of two deletions
+/// that meet on one file, both succeed. The real thing is a matter of luck.
+class _LenientDirectory extends Fake implements Directory {
+  _LenientDirectory(this._inner);
+
+  final Directory _inner;
+
+  @override
+  String get path => _inner.path;
+
+  @override
+  bool existsSync() => _inner.existsSync();
+
+  @override
+  Stream<FileSystemEntity> list(
+          {bool recursive = false, bool followLinks = true}) =>
+      _inner.list().map((e) => e is File ? _LenientFile(e) : e);
+}
+
+class _LenientFile extends Fake implements File {
+  _LenientFile(this._inner);
+
+  final File _inner;
+
+  @override
+  String get path => _inner.path;
+
+  @override
+  Uri get uri => _inner.uri;
+
+  @override
+  bool existsSync() => _inner.existsSync();
+
+  @override
+  int lengthSync() => _inner.lengthSync();
+
+  @override
+  DateTime lastModifiedSync() => _inner.lastModifiedSync();
+
+  @override
+  Future<String> readAsString({Encoding encoding = utf8}) =>
+      _inner.readAsString(encoding: encoding);
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) async {
+    if (!_inner.existsSync()) {
+      throw PathNotFoundException(path, const OSError());
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    if (_inner.existsSync()) _inner.deleteSync();
+    return this;
+  }
+}
+
 void main() {
   late Directory dir;
 
@@ -537,6 +591,19 @@ void main() {
     test('concurrent writes report each eviction once, without maxBytes too',
         () async {
       final storage = FileCacheStorage(dir, maxEntries: 3, onEviction: record);
+
+      await Future.wait([
+        for (var i = 0; i < 30; i++) storage.set('$i', fresh(body)),
+      ]);
+
+      final names = evictions.map((e) => e.$1).toList();
+      expect(names, isNotEmpty);
+      expect(names.toSet(), hasLength(names.length));
+    });
+
+    test('so do they where two deletions of one file both succeed', () async {
+      final storage = FileCacheStorage(_LenientDirectory(dir),
+          maxEntries: 3, onEviction: record);
 
       await Future.wait([
         for (var i = 0; i < 30; i++) storage.set('$i', fresh(body)),

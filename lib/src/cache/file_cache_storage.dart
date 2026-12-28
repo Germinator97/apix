@@ -134,6 +134,9 @@ class FileCacheStorage implements CacheStorage {
   /// The write in progress, when [maxBytes] has them wait for each other.
   Future<void> _lastWrite = Future<void>.value();
 
+  /// Deletions an eviction has started, by path. See [_evictFile].
+  final Map<String, Future<bool>> _evicting = {};
+
   File _fileFor(String key) {
     final digest = sha256.convert(utf8.encode(key)).toString();
     return File('${directory.path}${Platform.pathSeparator}$digest.json');
@@ -259,7 +262,7 @@ class FileCacheStorage implements CacheStorage {
     final evicted = <(String, EvictionReason)>[];
 
     Future<void> evict(_StoredFile stored, EvictionReason reason) async {
-      final deleted = await _discard(stored.file);
+      final deleted = await _evictFile(stored.file);
       // A file we cannot delete still takes its place.
       if (!deleted && stored.file.existsSync()) return;
       count--;
@@ -322,6 +325,23 @@ class FileCacheStorage implements CacheStorage {
     for (final (key, reason) in evicted) {
       notifyEviction(onEviction, key, reason);
     }
+  }
+
+  /// Deletes a file for an eviction. Returns whether this call deleted it.
+  ///
+  /// Without [maxBytes], two evictions may run at once and meet on one file. On
+  /// APFS (macOS, iOS) both deletions then succeed, and the entry would be
+  /// reported twice: the second waits for the first instead.
+  Future<bool> _evictFile(File file) async {
+    final underWay = _evicting[file.path];
+    if (underWay != null) {
+      await underWay;
+      return false;
+    }
+    final deletion = _evicting[file.path] = _discard(file);
+    final deleted = await deletion;
+    _evicting.remove(file.path);
+    return deleted;
   }
 
   /// The size of a file, or null if it vanished since it was listed.
