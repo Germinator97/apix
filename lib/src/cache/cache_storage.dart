@@ -102,7 +102,8 @@ class InMemoryCacheStorage implements CacheStorage {
   /// An entry that weighs more than the limit on its own is not stored.
   final int? maxBytes;
 
-  /// Called for each entry a limit evicts or refuses — see [EvictionReason].
+  /// Called for each entry a limit evicts or refuses — see [EvictionReason],
+  /// and [CacheEvictionCallback] for what it may do.
   final CacheEvictionCallback? onEviction;
 
   /// Creates an [InMemoryCacheStorage] with optional limits.
@@ -175,7 +176,7 @@ class InMemoryCacheStorage implements CacheStorage {
       evicted.add((key, reason));
     }
 
-    // Once everything is settled: the callback may write or remove.
+    // Once everything is settled: the callback may use the storage.
     for (final (key, reason) in evicted) {
       notifyEviction(onEviction, key, reason);
     }

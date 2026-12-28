@@ -216,7 +216,7 @@ class CacheInterceptor extends Interceptor {
   /// The deletion that [getCacheKeys] used to perform as a side effect, under
   /// a name that says so. Worth calling on a memory-pressure signal or at
   /// logout; not worth calling routinely, since `FileCacheStorage` already
-  /// bounds itself by count and an expired entry still has value offline.
+  /// bounds itself and an expired entry still has value offline.
   ///
   /// Works against any [CacheStorage], including a consumer's own: it reads
   /// through the interface rather than requiring a method of its own.

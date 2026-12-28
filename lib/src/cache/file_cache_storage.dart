@@ -50,6 +50,8 @@ import 'cache_storage.dart';
 ///   closes, a disk cache does not. Left unbounded, this one would grow for
 ///   the lifetime of the install.
 /// - [maxBytes] caps what they weigh, and is off by default.
+/// - [remove] and [clear] do not wait for a write in progress: an entry whose
+///   [set] was not awaited may still be stored after them.
 class FileCacheStorage implements CacheStorage {
   /// Directory holding the cache files. Created on first write if missing.
   final Directory directory;
@@ -75,11 +77,17 @@ class FileCacheStorage implements CacheStorage {
   /// than the limit on its own is not stored.
   ///
   /// Counts the files as they are: the key, body and headers as JSON, or the
-  /// encrypted text under `EncryptedCacheStorage`. One storage per directory:
-  /// what a second one writes is not counted until the next scan.
+  /// encrypted text under `EncryptedCacheStorage`. A write cut short (app
+  /// killed, disk full) can leave a temporary file: neither limit counts it,
+  /// and only [clear] removes it.
+  ///
+  /// With this limit, writes go to the disk one at a time: each [set] waits for
+  /// those called before it. One storage per directory: what a second one
+  /// writes is not counted until the next scan.
   final int? maxBytes;
 
-  /// Called for each entry a limit evicts or refuses — see [EvictionReason].
+  /// Called for each entry a limit evicts or refuses — see [EvictionReason],
+  /// and [CacheEvictionCallback] for what it may do.
   final CacheEvictionCallback? onEviction;
 
   /// Creates a [FileCacheStorage] writing into [directory].
@@ -321,7 +329,7 @@ class FileCacheStorage implements CacheStorage {
     _knownCount = count;
     _knownBytes = bytes;
 
-    // Once everything is settled: the callback may write or remove.
+    // Once everything is settled: the callback may use the storage.
     for (final (key, reason) in evicted) {
       notifyEviction(onEviction, key, reason);
     }

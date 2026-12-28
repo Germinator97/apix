@@ -824,9 +824,19 @@ UTF-8 JSON, the size of the file on disk), not the memory they take; under
 `EncryptedCacheStorage` it counts the encrypted text. There, set the limits on the
 `delegate`, and expect fewer entries for the same `maxBytes`.
 
+On disk:
+
+- With `maxBytes`, entries are written one at a time. A response is returned once
+  its own entry is written, so after those already waiting.
+- Keep one `FileCacheStorage` per directory. What another one writes is not counted
+  until the next scan, and both may report the same eviction.
+- A write cut short (app killed, disk full) can leave a temporary file. Neither
+  limit counts it; only `clearCache()`, or `clear()` on the storage, removes it.
+
 `onEviction` is told of what a limit removed or refused, never of what you removed
 yourself (`clearCache()`, an invalidation). The key it receives holds the query
-values in clear.
+values in clear. It may read the storage or remove from it, but must not write back
+the entry it is told of: that evicts in turn and calls it again, over and over.
 
 | `EvictionReason` | The entry |
 |------------------|-----------|
