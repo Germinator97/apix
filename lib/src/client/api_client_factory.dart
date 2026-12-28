@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart' show IOHttpClientAdapter;
 
 import '../auth/auth_config.dart';
 import '../auth/auth_interceptor.dart';
@@ -148,9 +149,13 @@ class ApiClientFactory {
       baseUrl: () => dio.options.baseUrl,
       auth: authConfig,
     );
-    dio.httpClientAdapter = httpClientAdapter == null
-        ? RedirectIOAdapter(redirects)
-        : RedirectAdapter(httpClientAdapter, redirects);
+    if (httpClientAdapter != null) {
+      dio.httpClientAdapter = RedirectAdapter(httpClientAdapter, redirects);
+    } else if (dio.httpClientAdapter is IOHttpClientAdapter) {
+      // In a browser dio picks another one, and dart:io's would throw on every
+      // request. Redirects are the browser's own business there.
+      dio.httpClientAdapter = RedirectIOAdapter(redirects);
+    }
 
     // Add multipart interceptor for auto-detection of files
     dio.interceptors.add(
