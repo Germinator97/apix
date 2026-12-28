@@ -1,7 +1,8 @@
 import 'package:apix/apix.dart';
-import 'package:dio/dio.dart' show HttpClientAdapter;
+import 'package:dio/dio.dart' show BaseOptions, Dio, HttpClientAdapter;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'audit_harness.dart';
 import 'redirect_harness.dart';
 
 /// Which credentials follow a redirect to another server: none.
@@ -265,15 +266,109 @@ void main() {
         expect(signOuts, 1);
       });
     }
+  });
 
-    test('the 401 of an untrusted B starts a refresh', () async {
-      redirectToB(302);
-      b.answer = (_) => (401, null);
-      final status =
-          await statusOf(clientOnA(trustOnlyA: true).get<dynamic>('/start'));
-      expect(status, 401);
+  // A server the token did not follow to answers 401 more often than before,
+  // and none of those says anything about the token.
+  group('a 401 at the end of a redirect', () {
+    for (final trustOnlyA in [false, true]) {
+      test(
+          'from another server starts no refresh '
+          '(${trustOnlyA ? 'trustedHosts: A only' : 'trustedHosts: unset'})',
+          () async {
+        var signOuts = 0;
+        redirectToB(302);
+        b.answer = (_) => (401, null);
+        await expectLater(
+          clientOnA(
+            trustOnlyA: trustOnlyA,
+            onAuthFailure: () async => signOuts++,
+          ).get<dynamic>('/start'),
+          throwsA(
+              allOf(isA<UnauthorizedException>(), isNot(isA<AuthException>()))),
+        );
+        expect(a.seen.map((r) => r.path), ['/start']);
+        expect(b.seen, hasLength(1));
+        expect(signOuts, 0);
+      });
+    }
+
+    test('from the first server, reached again without the token, neither',
+        () async {
+      a.answer = (r) => switch (r.path) {
+            '/start' => (302, '${b.origin}/middle'),
+            _ => (401, null),
+          };
+      b.answer = (_) => (302, '${a.origin}/end');
+      expect(await statusOf(clientOnA().get<dynamic>('/start')), 401);
+      expect(a.seen.map((r) => r.path), ['/start', '/end']);
+    });
+
+    /// `/start` leads to `/end`, which answers 401 until the token is renewed.
+    ({StubTokenProvider tokens, Future<void> Function(Object?) renew})
+        expiredOnA(LocalServer answering) {
+      const renewed = 'synthetic-renewed-token';
+      final tokens = StubTokenProvider(
+        accessToken: syntheticToken,
+        refreshToken: syntheticRefreshToken,
+      );
+      (int, String?)? end(Received r) =>
+          r.path == '/end' && !r.carries(renewed) ? (401, null) : null;
+      final to = identical(answering, a) ? '/end' : 'http://files.test/end';
+      a.answer = (r) => r.path == '/start' ? (302, to) : end(r);
+      b.answer = end;
+      return (
+        tokens: tokens,
+        renew: (_) async => tokens.accessToken = renewed,
+      );
+    }
+
+    test('from the same server, by a relative address, refreshes and replays',
+        () async {
+      final session = expiredOnA(a);
+      final client = redirectClient(
+        a.origin,
+        trustedHosts: const [],
+        tokens: session.tokens,
+        onTokenRefreshed: session.renew,
+      );
+      expect(await statusOf(client.get<dynamic>('/start')), 200);
+      expect(a.seen.map((r) => r.path),
+          ['/start', '/end', '/auth/refresh', '/start', '/end']);
+    });
+
+    // Without the adapter apix installs, the locations come from dart:io, as
+    // the server wrote them.
+    test('the same with an AuthInterceptor on a dio of the app', () async {
+      final session = expiredOnA(a);
+      final dio = Dio(BaseOptions(baseUrl: a.origin));
+      addTearDown(() => dio.close(force: true));
+      dio.interceptors.add(AuthInterceptor(
+        AuthConfig(
+          tokenProvider: session.tokens,
+          trustedHosts: const [],
+          refreshEndpoint: '/auth/refresh',
+          onTokenRefreshed: session.renew,
+        ),
+        dio,
+      ));
+      expect((await dio.get<dynamic>('/start')).statusCode, 200);
+      expect(a.seen.map((r) => r.path),
+          ['/start', '/end', '/auth/refresh', '/start', '/end']);
+    });
+
+    test('from a listed host refreshes and replays', () async {
+      final session = expiredOnA(b);
+      final client = redirectClient(
+        'http://api.example.test',
+        trustedHosts: const ['files.test'],
+        tokens: session.tokens,
+        onTokenRefreshed: session.renew,
+        adapter: adapterTo((uri) => uri.host == 'files.test' ? b.port : a.port),
+      );
+      expect(await statusOf(client.get<dynamic>('/start')), 200);
       expect(a.seen.map((r) => r.path), ['/start', '/auth/refresh', '/start']);
-      expect(b.seen, hasLength(2));
+      expect(b.seen.map((r) => r.path), ['/end', '/end']);
     });
   });
 }

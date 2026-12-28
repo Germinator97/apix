@@ -19,6 +19,8 @@
 * `client.dio.httpClientAdapter` is no longer the very object passed as
   `httpClientAdapter`. The default one is still an `IOHttpClientAdapter`; assigning
   another after creation removes the protection above.
+* A `401` from a server reached through a redirect the token may not follow no longer
+  starts a refresh.
 
 ## 6.1.1
 
