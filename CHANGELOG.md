@@ -1,3 +1,33 @@
+## 6.1.1
+
+### Fixed
+
+* A token refresh no longer hangs, and every `401` after it, when `onRefresh` or
+  `onTokenRefreshed` sends the request that is waiting for it and deduplication is
+  on, as it is by default with a `cacheConfig`. Requests a refresh sends are no
+  longer deduplicated.
+* The answer to a request already sent when you call `clearCache()` or an
+  `invalidate…` is no longer kept, whichever entry you aimed at. Its caller still
+  gets it, but an older entry the invalidation did not remove may stay, and be
+  served again without a network call until it expires (`cacheFirst`,
+  `httpCacheAware`). On sign-out, clear the tokens before the cache: a request sent
+  after `clearCache()` is stored as usual.
+* A `400 invalid_grant` received as bytes ends the session. With a `responseType`
+  of `bytes` and an answer not labelled JSON, it was kept for good.
+* The same `RequestOptions` sent again with `client.dio.fetch` after a token
+  refresh is refreshed, and retried, again. `AuthInterceptor.isAuthRetryKey` is
+  therefore no longer in the `extra` of the final response.
+* `CacheFailure.toString()` no longer prints the query values of the request;
+  `CacheFailure.key` still has them.
+
+### Docs
+
+* README: keeping the tokens when `validateCertificate` refuses the server of a
+  refresh, and checking a certificate before anything is sent, which
+  `validateCertificate` does not do.
+* README: cancel the requests in flight before another account signs in, and turn
+  `captureFailedRequests` off on `SentrySetupOptions`, not in `configureOptions`.
+
 ## 6.1.0
 
 ### Added

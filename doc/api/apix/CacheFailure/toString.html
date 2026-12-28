@@ -85,7 +85,7 @@ mainly for debugging or logging.</p>
   <h2><span>Implementation</span></h2>
   <pre class="language-dart"><code class="language-dart">@override
 String toString() =&gt; &#39;CacheFailure(${operation.name}&#39;
-    &#39;${key == null ? &#39;&#39; : &#39; $key&#39;}): $error&#39;;</code></pre>
+    &#39;${key == null ? &#39;&#39; : &#39; ${_withoutQuery(key!)}&#39;}): $error&#39;;</code></pre>
 </section>
 
 
@@ -113,7 +113,7 @@ String toString() =&gt; &#39;CacheFailure(${operation.name}&#39;
 <footer>
   <span class="no-break">
     apix
-      6.1.0
+      6.1.1
   </span>
   
 </footer>

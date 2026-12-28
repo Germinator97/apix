@@ -175,6 +175,18 @@ void main() {
           reason: 'the option is copied, not forced on');
     });
 
+    test('turning it off in configureOptions leaves the native capture on', () {
+      // What the README warns about: the two are separate options there.
+      final sentryOptions = configured(SentrySetupOptions(
+        dsn: 'https://public@example.test/1',
+        environment: 'production',
+        configureOptions: (o) => o.captureFailedRequests = false,
+      ));
+
+      expect(sentryOptions.captureFailedRequests, isFalse);
+      expect(sentryOptions.captureNativeFailedRequests, isTrue);
+    });
+
     test('no transaction filter is installed', () {
       // It would never run in the default stream lifecycle, and in the
       // static one it is the consumer's to set (see configureOptions).

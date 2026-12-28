@@ -1,3 +1,4 @@
+import '../http/redacted_uri.dart';
 import 'cache_storage.dart';
 
 /// A response served from storage rather than from the network.
@@ -75,6 +76,8 @@ class CacheFailure {
   final CacheOperation operation;
 
   /// The entry key involved, when the failure happened against one.
+  ///
+  /// Holds the query values of the request in clear, unlike [toString].
   final String? key;
 
   /// What the storage threw.
@@ -93,7 +96,16 @@ class CacheFailure {
 
   @override
   String toString() => 'CacheFailure(${operation.name}'
-      '${key == null ? '' : ' $key'}): $error';
+      '${key == null ? '' : ' ${_withoutQuery(key!)}'}): $error';
+
+  /// [key] cut at its `?`.
+  ///
+  /// Not `redactUrlsIn`: a key holds the values decoded, and one with a space in
+  /// it would be withheld up to that space only.
+  static String _withoutQuery(String key) {
+    final query = key.indexOf('?');
+    return query < 0 ? key : '${key.substring(0, query)}?$redactedValue';
+  }
 }
 
 /// Signature for [CacheConfig.onCacheError].

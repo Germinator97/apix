@@ -46,6 +46,9 @@ class SentrySetupOptions {
 
   /// Whether to capture failed HTTP requests — in Dart and, as with
   /// sentry_flutter 9, in the native iOS/Android SDKs.
+  ///
+  /// Turn it off here rather than in [configureOptions]: Sentry has two options
+  /// for it, and the one of the same name leaves the native capture on.
   final bool captureFailedRequests;
 
   /// Whether to enable ANR (Application Not Responding) detection.

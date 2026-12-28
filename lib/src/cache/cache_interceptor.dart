@@ -11,6 +11,7 @@ import '../errors/parsing_exception.dart';
 import '../http/body_fingerprint.dart';
 import '../http/cache_vary.dart';
 import '../http/header_values.dart';
+import '../http/observation_marker.dart';
 import '../http/response_type_key.dart';
 import '../http/transport_failure.dart';
 import '../observability/observer_guard.dart';
@@ -185,6 +186,10 @@ class CacheInterceptor extends Interceptor {
 
   /// Clears all cached entries.
   ///
+  /// The answer of a request already sent is not stored: it belongs to what was
+  /// just cleared. That holds for every invalidation here, and whichever entry
+  /// it aimed at.
+  ///
   /// Returns the number of entries removed — expired ones included, which it
   /// used to under-report because [CacheStorage.keys] swept them on its way
   /// past.
@@ -240,6 +245,9 @@ class CacheInterceptor extends Interceptor {
   /// while still going through auth, logging, and other interceptors.
   static const String _skipCacheKey = '_apix_skip_cache';
 
+  /// Key in [RequestOptions.extra] for the [_generation] a request left under.
+  static const String _generationKey = '_apix_cache_generation';
+
   @override
   void onRequest(
     RequestOptions options,
@@ -256,6 +264,12 @@ class CacheInterceptor extends Interceptor {
       if (!config.shouldCache(options.method)) {
         handler.next(options);
         return;
+      }
+
+      // A replay is still the request that was sent first, and carries the
+      // identity it had then.
+      if (!ObservationMarker.isReplay(options)) {
+        options.extra[_generationKey] = _generation;
       }
 
       final cacheKey = _generateCacheKey(options);
@@ -477,7 +491,7 @@ class CacheInterceptor extends Interceptor {
       ttl: _ttlFor(notModified, CacheStrategy.httpCacheAware),
       etag: _getEtag(notModified.headers),
     );
-    await config.storage.set(cacheKey, refreshed);
+    await _write(cacheKey, refreshed, sentBy: options);
 
     return _buildResponseFromCache(options, refreshed, cacheKey);
   }
@@ -531,17 +545,12 @@ class CacheInterceptor extends Interceptor {
   ///
   /// One at a time per key: every read of a stale entry asks for one, and ten
   /// widgets reading the same entry sent ten requests.
-  ///
-  /// Its answer is dropped when something was invalidated meanwhile. It was
-  /// asked for before, so writing it would undo the invalidation: a sign-out
-  /// that cleared the cache found an entry in it a moment later.
   void _revalidateInBackground(RequestOptions options, String cacheKey) {
     if (!_revalidating.add(cacheKey)) return;
-    final generation = _generation;
     unawaited(() async {
       try {
         final response = await _executeRequest(options);
-        if (generation == _generation && _shouldCacheResponse(response)) {
+        if (_shouldCacheResponse(response)) {
           await _storeQuietly(cacheKey, response, CacheStrategy.cacheFirst);
         }
       } catch (_) {
@@ -555,8 +564,22 @@ class CacheInterceptor extends Interceptor {
   /// Keys being revalidated in the background.
   final Set<String> _revalidating = {};
 
-  /// Counts the invalidations — see [_revalidateInBackground].
+  /// Counts the invalidations — see [_isOutdated].
   int _generation = 0;
+
+  /// Whether something was invalidated since [options] was sent.
+  ///
+  /// Its answer was asked for before, so writing it would undo the
+  /// invalidation: a sign-out that cleared the cache found the account it had
+  /// just closed in it a moment later — on disk, with `FileCacheStorage`.
+  ///
+  /// Whatever was invalidated, not only this entry. The cost is an answer that
+  /// is returned and not kept; telling them apart would mean holding on to the
+  /// app's own predicates and calling them again later.
+  bool _isOutdated(RequestOptions options) {
+    final sentUnder = options.extra[_generationKey];
+    return sentUnder != null && sentUnder != _generation;
+  }
 
   /// Handles HttpCacheAware strategy: add conditional headers if cached.
   Future<void> _handleHttpCacheAware(
@@ -883,7 +906,22 @@ class CacheInterceptor extends Interceptor {
       },
     );
 
+    await _write(key, entry, sentBy: response.requestOptions);
+  }
+
+  /// Writes what the network answered to [sentBy], unless it [_isOutdated].
+  ///
+  /// The only call to [CacheStorage.set], so no path can forget the rule.
+  Future<void> _write(
+    String key,
+    CacheEntry entry, {
+    required RequestOptions sentBy,
+  }) async {
+    if (_isOutdated(sentBy)) return;
     await config.storage.set(key, entry);
+    // Invalidated during the write: a storage that lists its entries before
+    // deleting them may have done so before this one landed.
+    if (_isOutdated(sentBy)) await config.storage.remove(key);
   }
 
   /// How long an entry built from [response] should live.

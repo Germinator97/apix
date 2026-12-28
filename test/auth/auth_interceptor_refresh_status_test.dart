@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io' as io;
 
 import 'package:apix/apix.dart';
@@ -17,13 +18,14 @@ void main() {
 
   Future<({StubTokenProvider tokens, List<Object?> ended, List<Object> errors})>
       refreshAnswering(ResponseBody Function() answer, String flow,
-          {int requests = 1}) async {
+          {int requests = 1, ResponseType? receivedAs}) async {
     final tokens = StubTokenProvider(accessToken: 'old', refreshToken: 'ref');
     final ended = <Object?>[];
     final adapter = ScriptedAdapter((options, i) =>
         options.path == '/auth/refresh' ? answer() : jsonResponse({}, 401));
     final refreshDio = Dio(BaseOptions(baseUrl: 'https://api.test'))
       ..httpClientAdapter = adapter;
+    if (receivedAs != null) refreshDio.options.responseType = receivedAs;
     final isBuiltIn = flow == 'refreshEndpoint';
     final client = ApiClientFactory.create(
       baseUrl: 'https://api.test',
@@ -43,6 +45,7 @@ void main() {
         },
       ),
     );
+    if (receivedAs != null) client.dio.options.responseType = receivedAs;
     final errors = <Object>[];
     await Future.wait([
       for (var i = 0; i < requests; i++)
@@ -123,6 +126,38 @@ void main() {
         });
       }
     });
+  }
+
+  // A Dio set to receive bytes gets the refusal as bytes, and nothing decodes
+  // it on the way when the server does not label it JSON.
+  for (final flow in flows) {
+    for (final (name, body, contentType, isEnded) in [
+      ('invalid_grant', '{"error": "invalid_grant"}', 'text/plain', true),
+      (
+        'invalid_grant next to a Latin-1 accent',
+        '{"error": "invalid_grant", "error_description": "expir\u00e9"}',
+        'application/json',
+        true
+      ),
+      ('another error', '{"error": "invalid_request"}', 'text/plain', false),
+      ('a page', '<html>invalid_grant \u00e9</html>', 'text/html', false),
+      ('nothing', '', 'text/plain', false),
+    ]) {
+      test('$flow, received as bytes: 400 with $name', () async {
+        final r = await refreshAnswering(
+          () => ResponseBody.fromBytes(latin1.encode(body), 400, headers: {
+            Headers.contentTypeHeader: [contentType],
+          }),
+          flow,
+          receivedAs: ResponseType.bytes,
+        );
+
+        expect(r.ended, hasLength(isEnded ? 1 : 0));
+        expect(r.tokens.accessToken, isEnded ? isNull : 'old');
+        expect(r.errors.single,
+            isEnded ? isA<AuthException>() : isA<ClientException>());
+      });
+    }
   }
 
   for (final flow in flows) {

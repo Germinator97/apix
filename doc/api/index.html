@@ -97,7 +97,7 @@ final response = await client.get&lt;Map&lt;String, dynamic&gt;&gt;('/users');
 <hr>
 <h2 id="installation">Installation</h2>
 <pre class="language-yaml"><code class="language-yaml">dependencies:
-  apix: ^6.1.0
+  apix: ^6.1.1
 </code></pre>
 <pre class="language-bash"><code class="language-bash">flutter pub get
 </code></pre>
@@ -243,7 +243,8 @@ final client = ApiClientFactory.create(
 // After login
 await tokenProvider.saveTokens(accessToken, refreshToken);
 
-// Logout — drop the tokens AND the responses they fetched
+// Logout — stop what is in flight, drop the tokens AND the responses they fetched
+session.cancel('signed out'); // the CancelToken this session's requests were given
 await tokenProvider.clearTokens();
 await client.cacheInterceptor?.clearCache();
 </code></pre>
@@ -253,6 +254,14 @@ await client.cacheInterceptor?.clearCache();
 cannot <em>read</em> the previous one's entries — but they are still on the device
 until something removes them, and <code>FileCacheStorage</code> keeps them across
 restarts. Clear them where you clear the tokens.</p>
+<p>A request already sent when you clear does not write its answer back. The same
+goes for every invalidation, whichever entry it aims at: that answer reaches its
+caller and is not kept.</p>
+<p><strong>Cancel what is in flight before another account signs in.</strong> apix knows tokens,
+not accounts: a request of the first account answered <code>401</code> once the second has
+signed in is replayed with the token then in store, the second one's. Give the
+requests of a session one <code>CancelToken</code>, cancel it on logout, and create another
+at the next login.</p>
 <p><code>client.cacheInterceptor</code> is how you reach the invalidation API —
 <code>clearCache()</code>, <code>invalidateUrl()</code>, <code>invalidatePath()</code> — on the instance the
 client actually uses. It returns <code>null</code> when no <code>cacheConfig</code> was given.</p>
@@ -323,6 +332,47 @@ client actually uses. It returns <code>null</code> when no <code>cacheConfig</co
 </table>
 <p><strong>Signing out during a refresh</strong>: with <code>refreshEndpoint</code> and <code>onTokenRefreshed</code>, a refresh whose session is over by the time it is answered is dropped, and the waiting requests receive an <code>AuthException</code>. When you save the tokens elsewhere, in <code>onRefresh</code> or in an interceptor, check that <code>getRefreshToken()</code> still returns the one you sent before saving.</p>
 <p><code>onAuthFailure</code> is called when the session is ended, and only then. The same rules apply to <code>refreshEndpoint</code> and to <code>onRefresh</code> — provided your <code>onRefresh</code> lets its <code>DioException</code> out: turned into <code>false</code>, an outage signs the user out. Two more differences with <code>onRefresh</code>: a <code>400</code> whose JSON cannot be read loses its status in a plain <code>Dio</code> and ends the session, and an error of your token storage reaches the caller as an <code>AuthException</code>, with that error in <code>originalError</code>.</p>
+<p><strong>When <code>validateCertificate</code> refuses the certificate</strong>: dio calls it once the answer is in, so the refresh token has already reached that server. The session ends and <code>onAuthFailure</code> receives a <code>DioException</code> of type <code>badCertificate</code>. If you would rather keep the tokens, because your embedded fingerprint may simply be out of date, say so there:</p>
+<pre class="language-dart"><code class="language-dart">onAuthFailure: (provider, error) async {
+  if (error is DioException &amp;&amp; error.type == DioExceptionType.badCertificate) {
+    return; // tokens kept; warn the user instead
+  }
+  await provider.clearTokens();
+},
+</code></pre>
+<p>The waiting requests still receive an <code>AuthException</code>: code of yours that signs out on that type has to make the same exception.</p>
+<p><strong>Checking a certificate before anything is sent</strong>: <code>validateCertificate</code> protects nothing you send. The headers, the token, a password and any other body have left by the time it runs. To refuse a server first, check while the connection is being opened, through the <code>HttpClient</code> you give dio. Either trust only the authority you expect:</p>
+<pre class="language-dart"><code class="language-dart">import 'dart:io';
+import 'package:dio/io.dart';
+
+final client = ApiClientFactory.create(
+  baseUrl: 'https://api.example.com',
+  httpClientAdapter: IOHttpClientAdapter(
+    createHttpClient: () =&gt; HttpClient(
+      context: SecurityContext(withTrustedRoots: false)
+        ..setTrustedCertificatesBytes(authorityPem),
+    ),
+  ),
+);
+</code></pre>
+<p>or compare the certificate itself, and close the connection if it is not the one:</p>
+<pre class="language-dart"><code class="language-dart">IOHttpClientAdapter(
+  createHttpClient: () =&gt; HttpClient()
+    ..findProxy = ((_) =&gt; 'DIRECT')
+    ..connectionFactory = (uri, proxyHost, proxyPort) async {
+      if (!uri.isScheme('https')) return Socket.startConnect(uri.host, uri.port);
+      final task = await SecureSocket.startConnect(uri.host, uri.port);
+      final checked = task.socket.then((socket) {
+        // For instance: the SHA-256 of `certificate.der` is one you expect.
+        if (isExpected(socket.peerCertificate)) return socket;
+        socket.destroy();
+        throw const HandshakeException('Certificate not expected');
+      });
+      return ConnectionTask.fromSocket(checked, task.cancel);
+    },
+)
+</code></pre>
+<p>Both refuse before a byte of the request is sent, so a refresh refused this way keeps the session: the waiting requests receive an <code>ApiException</code> with the <code>HandshakeException</code> in <code>originalError</code>. The second one connects directly: behind a proxy, the factory would only open the connection to the proxy, and there would be no certificate to check.</p>
 <p><strong>Token storage failures</strong>: Errors raised by your <code>TokenProvider</code> (corrupted keychain, missing entitlements, ...) surface as <code>TokenProviderException</code> — see <a href="#error-handling">Error Handling</a>.</p>
 <h4 id="when-the-keychain-deletes-your-users-session">When the keychain deletes your user's session</h4>
 <p><code>SecureStorageService</code> recovers from an entry it cannot decrypt — bytes that no
@@ -942,6 +992,7 @@ await SentrySetup.init(
 </code></pre>
 <blockquote>
 <p>The callback runs <strong>after</strong> every apix default, so it can override anything — including <code>beforeSend</code>. For composition that preserves apix's network-noise filter, prefer <code>customBeforeSend</code>.</p>
+<p>To stop capturing failed requests, use <code>captureFailedRequests: false</code> on <code>SentrySetupOptions</code>, not <code>configureOptions</code>: there the option of the same name covers Dart only, and the native iOS/Android capture stays on (<code>captureNativeFailedRequests</code>).</p>
 <p>apix sets no transaction filter: sentry_flutter 10's default stream lifecycle creates no transactions, so <code>beforeSendTransaction</code> would never run. To keep transactions and filter them, opt into the static lifecycle here:</p>
 <pre class="language-dart"><code class="language-dart">configureOptions: (o) {
   o.traceLifecycle = SentryTraceLifecycle.static;
@@ -1895,7 +1946,7 @@ an error.</p>
 <footer>
   <span class="no-break">
     apix
-      6.1.0
+      6.1.1
   </span>
   
 </footer>

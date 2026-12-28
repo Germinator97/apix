@@ -78,6 +78,11 @@ one was cancelled by its own caller while this one still wants an answer.</p>
   RequestOptions options,
   Future&lt;Response&lt;dynamic&gt;&gt; Function() execute,
 ) async {
+  &#47;&#47; The pending request may be the one that got the `401`, waiting for the
+  &#47;&#47; refresh that is sending this one: joining it, neither would ever end.
+  &#47;&#47; Not registered either, so nothing outside waits on the refresh&#39;s traffic.
+  if (enclosingRefresh != null) return execute();
+
   final key = generateKey(options);
 
   &#47;&#47; Join a pending request, for as long as there is one.
@@ -166,7 +171,7 @@ one was cancelled by its own caller while this one still wants an answer.</p>
 <footer>
   <span class="no-break">
     apix
-      6.1.0
+      6.1.1
   </span>
   
 </footer>

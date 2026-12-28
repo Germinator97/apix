@@ -506,8 +506,10 @@ void main() async {
   // Access underlying storage for other secrets
   await tokenProvider.storage.write('firebase_token', 'firebase_token_here');
 
-  // On logout, clear tokens
+  // On logout, clear the tokens and the responses they fetched. Cancel the
+  // requests still in flight first, with the CancelToken you gave them.
   await tokenProvider.clearTokens();
+  await client.cacheInterceptor?.clearCache();
 
   // Clean up
   client.close();

@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import '../errors/api_exception.dart';
 import '../errors/error_mapper_interceptor.dart';
 import '../errors/http_exception.dart';
+import '../http/refresh_zone.dart';
 import '../http/transport_failure.dart';
 import 'auth_config.dart';
 import 'token_provider.dart';
@@ -52,22 +53,18 @@ class AuthInterceptor extends Interceptor {
   /// Whether a refresh is currently in progress.
   bool get isRefreshing => _refreshCompleter != null;
 
-  /// Zone key under which a refresh marks everything it runs.
-  static const Object _refreshZoneKey = #apixRefresh;
-
   /// Whether the current code was started by the refresh now in progress.
   ///
   /// A request the app sends through this very client from `onRefresh`,
   /// `onTokenRefreshed` or `onAuthFailure` must not wait for the refresh: the
-  /// refresh is waiting for it, and neither would ever end. The zone is what
-  /// links the two — nothing on the request itself says who sent it.
+  /// refresh is waiting for it, and neither would ever end. See
+  /// [enclosingRefresh].
   ///
-  /// Compared with the running refresh rather than merely tested for presence:
-  /// what a callback leaves running (a timer, a listener) keeps the zone long
-  /// after the refresh is over, and must go back to refreshing normally.
+  /// Compared with the refresh of this interceptor: another client's refresh
+  /// may well send a request through this one, whose `401` is then refreshed.
   bool get _isInsideRefresh {
     final running = _refreshCompleter;
-    return running != null && identical(Zone.current[_refreshZoneKey], running);
+    return running != null && identical(enclosingRefresh, running);
   }
 
   @override
@@ -318,10 +315,7 @@ class AuthInterceptor extends Interceptor {
 
     // Start a new refresh, marking what it runs — see [_isInsideRefresh].
     final completer = _refreshCompleter = Completer<_RefreshOutcome>();
-    return runZoned(
-      _runRefresh,
-      zoneValues: {_refreshZoneKey: completer},
-    );
+    return runInsideRefresh(completer, _runRefresh);
   }
 
   Future<_RefreshOutcome> _runRefresh() async {
@@ -421,10 +415,14 @@ class AuthInterceptor extends Interceptor {
   /// Whether [body] is the error by which an OAuth 2 server says the refresh
   /// token itself is no longer good (RFC 6749 §5.2).
   ///
-  /// Read from text too: a server that labels its JSON `text/plain` still says
-  /// so, and missing it would keep a dead session for good.
+  /// Read from text and from bytes too: a server that labels its JSON
+  /// `text/plain` still says so, whatever `responseType` it is received in, and
+  /// missing it would keep a dead session for good. Bytes that are not UTF-8 are
+  /// replaced rather than refused: an accent in the description must not hide
+  /// the error next to it.
   static bool _isInvalidGrant(Object? body) {
     var value = body;
+    if (value is List<int>) value = utf8.decode(value, allowMalformed: true);
     if (value is String) {
       try {
         value = jsonDecode(value);
@@ -571,6 +569,8 @@ class AuthInterceptor extends Interceptor {
   ///
   /// Marks the request with [isAuthRetryKey] so that if it fails again
   /// with a refresh-triggering status code, no further refresh is attempted.
+  /// The mark goes with the replay: `extra` outlives the call, and an app that
+  /// sends the same [RequestOptions] again is due a refresh of its own.
   Future<Response<dynamic>> _retryRequest(RequestOptions requestOptions) async {
     String? token;
     try {
@@ -594,7 +594,11 @@ class AuthInterceptor extends Interceptor {
     }
 
     requestOptions.extra[isAuthRetryKey] = true;
-    return dio.fetch(requestOptions);
+    try {
+      return await dio.fetch<dynamic>(requestOptions);
+    } finally {
+      requestOptions.extra.remove(isAuthRetryKey);
+    }
   }
 }
 

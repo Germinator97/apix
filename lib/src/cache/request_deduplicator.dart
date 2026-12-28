@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../http/body_fingerprint.dart';
 import '../http/cache_vary.dart';
+import '../http/refresh_zone.dart';
 import '../http/response_type_key.dart';
 
 /// Deduplicates identical concurrent requests.
@@ -14,6 +15,9 @@ import '../http/response_type_key.dart';
 ///
 /// A cancellation is not shared: when the caller whose request is running
 /// cancels it, the others start one of their own.
+///
+/// Nor is a request sent by a token refresh (from `onRefresh` or
+/// `onTokenRefreshed`): it always runs on its own.
 ///
 /// Example:
 /// ```dart
@@ -53,6 +57,11 @@ class RequestDeduplicator {
     RequestOptions options,
     Future<Response<dynamic>> Function() execute,
   ) async {
+    // The pending request may be the one that got the `401`, waiting for the
+    // refresh that is sending this one: joining it, neither would ever end.
+    // Not registered either, so nothing outside waits on the refresh's traffic.
+    if (enclosingRefresh != null) return execute();
+
     final key = generateKey(options);
 
     // Join a pending request, for as long as there is one.
