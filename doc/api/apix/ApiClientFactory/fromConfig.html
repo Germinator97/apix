@@ -122,9 +122,13 @@ final client = ApiClientFactory.fromConfig(config);
     baseUrl: () =&gt; dio.options.baseUrl,
     auth: authConfig,
   );
-  dio.httpClientAdapter = httpClientAdapter == null
-      ? RedirectIOAdapter(redirects)
-      : RedirectAdapter(httpClientAdapter, redirects);
+  if (httpClientAdapter != null) {
+    dio.httpClientAdapter = RedirectAdapter(httpClientAdapter, redirects);
+  } else if (dio.httpClientAdapter is IOHttpClientAdapter) {
+    &#47;&#47; In a browser dio picks another one, and dart:io&#39;s would throw on every
+    &#47;&#47; request. Redirects are the browser&#39;s own business there.
+    dio.httpClientAdapter = RedirectIOAdapter(redirects);
+  }
 
   &#47;&#47; Add multipart interceptor for auto-detection of files
   dio.interceptors.add(
