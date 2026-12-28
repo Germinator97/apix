@@ -141,8 +141,32 @@ void main() {
       }
     });
 
+    test('another scheme on the same port is another server', () {
+      for (final (from, to) in [
+        ('https://api.example.test:8443/a', 'http://api.example.test:8443/a'),
+        ('http://api.example.test:8443/a', 'https://api.example.test:8443/a'),
+      ]) {
+        for (final header in ['Authorization', 'X-Session', 'Cookie']) {
+          for (final trusted in lists) {
+            expect(follows(header, from, to, baseUrl: from, trusted: trusted),
+                isFalse,
+                reason: '$header, $from → $to, trustedHosts: $trusted');
+          }
+        }
+      }
+    });
+
     test('a credential of one server never leaves it, whatever its case', () {
-      for (final header in singleServerCredentials) {
+      const expected = {
+        'cookie',
+        'cookie2',
+        'set-cookie',
+        'www-authenticate',
+        'proxy-authenticate',
+        'proxy-authorization',
+      };
+      expect(singleServerCredentials, expected);
+      for (final header in expected) {
         for (final name in [header, header.toUpperCase()]) {
           expect(
             follows(name, '$api/a', 'https://files.example.test/b',
