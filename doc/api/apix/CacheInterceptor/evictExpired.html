@@ -66,7 +66,7 @@
 <p>The deletion that <a href="../../apix/CacheInterceptor/getCacheKeys.html">getCacheKeys</a> used to perform as a side effect, under
 a name that says so. Worth calling on a memory-pressure signal or at
 logout; not worth calling routinely, since <code>FileCacheStorage</code> already
-bounds itself by count and an expired entry still has value offline.</p>
+bounds itself and an expired entry still has value offline.</p>
 <p>Works against any <a href="../../apix/CacheStorage-class.html">CacheStorage</a>, including a consumer's own: it reads
 through the interface rather than requiring a method of its own.</p>
 </section>

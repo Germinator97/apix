@@ -89,6 +89,8 @@ unlike <a href="../apix/InMemoryCacheStorage-class.html">InMemoryCacheStorage</a
 closes, a disk cache does not. Left unbounded, this one would grow for
 the lifetime of the install.</li>
 <li><a href="../apix/FileCacheStorage/maxBytes.html">maxBytes</a> caps what they weigh, and is off by default.</li>
+<li><a href="../apix/FileCacheStorage/remove.html">remove</a> and <a href="../apix/FileCacheStorage/clear.html">clear</a> do not wait for a write in progress: an entry whose
+<a href="../apix/FileCacheStorage/set.html">set</a> was not awaited may still be stored after them.</li>
 </ul>
 </section>
 
@@ -188,7 +190,8 @@ sets no limit.
 
 </dt>
 <dd>
-  Called for each entry a limit evicts or refuses — see <a href="../apix/EvictionReason.html">EvictionReason</a>.
+  Called for each entry a limit evicts or refuses — see <a href="../apix/EvictionReason.html">EvictionReason</a>,
+and <a href="../apix/CacheEvictionCallback.html">CacheEvictionCallback</a> for what it may do.
   <div class="features"><span class="feature">final</span></div>
 
 </dd>

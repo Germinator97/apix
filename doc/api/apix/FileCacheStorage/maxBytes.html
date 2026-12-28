@@ -69,8 +69,12 @@ over the limit is brought back under it by the first one. Same order,
 expired entries first, then the least recently written. An entry larger
 than the limit on its own is not stored.</p>
 <p>Counts the files as they are: the key, body and headers as JSON, or the
-encrypted text under <code>EncryptedCacheStorage</code>. One storage per directory:
-what a second one writes is not counted until the next scan.</p>
+encrypted text under <code>EncryptedCacheStorage</code>. A write cut short (app
+killed, disk full) can leave a temporary file: neither limit counts it,
+and only <a href="../../apix/FileCacheStorage/clear.html">clear</a> removes it.</p>
+<p>With this limit, writes go to the disk one at a time: each <a href="../../apix/FileCacheStorage/set.html">set</a> waits for
+those called before it. One storage per directory: what a second one
+writes is not counted until the next scan.</p>
 </section>
 
       

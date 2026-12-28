@@ -615,7 +615,17 @@ a token refresh.</p>
 logger prints and in the context the error tracker receives. To withhold it, add the
 header to the <code>redactedHeaders</code> of your <code>LoggerConfig</code> and of your
 <code>ErrorTrackingConfig</code>; the list replaces the default one, so repeat that:</p>
-<pre class="language-dart"><code class="language-dart">redactedHeaders: [...const LoggerConfig().redactedHeaders, 'Idempotency-Key'],
+<pre class="language-dart"><code class="language-dart">// Not a constant: a `const LoggerConfig(...)` cannot take it.
+final redacted = [...const LoggerConfig().redactedHeaders, 'Idempotency-Key'];
+
+final client = ApiClientFactory.create(
+  baseUrl: 'https://api.example.com',
+  loggerConfig: LoggerConfig(level: LogLevel.info, redactedHeaders: redacted),
+  errorTrackingConfig: ErrorTrackingConfig(
+    onError: SentrySetup.captureException,
+    redactedHeaders: redacted,
+  ),
+);
 </code></pre>
 <p><strong>If you extended deduplication to <code>POST</code></strong>: two concurrent requests with the same
 body are one, even under two different keys. The second caller gets the answer of
@@ -830,9 +840,19 @@ callers keep getting their response, from the network.</p>
 UTF-8 JSON, the size of the file on disk), not the memory they take; under
 <code>EncryptedCacheStorage</code> it counts the encrypted text. There, set the limits on the
 <code>delegate</code>, and expect fewer entries for the same <code>maxBytes</code>.</p>
+<p>On disk:</p>
+<ul>
+<li>With <code>maxBytes</code>, entries are written one at a time. A response is returned once
+its own entry is written, so after those already waiting.</li>
+<li>Keep one <code>FileCacheStorage</code> per directory. What another one writes is not counted
+until the next scan, and both may report the same eviction.</li>
+<li>A write cut short (app killed, disk full) can leave a temporary file. Neither
+limit counts it; only <code>clearCache()</code>, or <code>clear()</code> on the storage, removes it.</li>
+</ul>
 <p><code>onEviction</code> is told of what a limit removed or refused, never of what you removed
 yourself (<code>clearCache()</code>, an invalidation). The key it receives holds the query
-values in clear.</p>
+values in clear. It may read the storage or remove from it, but must not write back
+the entry it is told of: that evicts in turn and calls it again, over and over.</p>
 <table>
 <thead>
 <tr>
