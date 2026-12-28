@@ -575,7 +575,17 @@ header to the `redactedHeaders` of your `LoggerConfig` and of your
 `ErrorTrackingConfig`; the list replaces the default one, so repeat that:
 
 ```dart
-redactedHeaders: [...const LoggerConfig().redactedHeaders, 'Idempotency-Key'],
+// Not a constant: a `const LoggerConfig(...)` cannot take it.
+final redacted = [...const LoggerConfig().redactedHeaders, 'Idempotency-Key'];
+
+final client = ApiClientFactory.create(
+  baseUrl: 'https://api.example.com',
+  loggerConfig: LoggerConfig(level: LogLevel.info, redactedHeaders: redacted),
+  errorTrackingConfig: ErrorTrackingConfig(
+    onError: SentrySetup.captureException,
+    redactedHeaders: redacted,
+  ),
+);
 ```
 
 **If you extended deduplication to `POST`**: two concurrent requests with the same

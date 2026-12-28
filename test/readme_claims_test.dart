@@ -3,7 +3,27 @@ library;
 
 import 'dart:io';
 
+import 'package:apix/apix.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// The README block that withholds the idempotency key, kept here so that it
+/// compiles: a test below holds the two to the same text.
+ApiClient _clientThatWithholdsTheKey() {
+  // <README>
+  // Not a constant: a `const LoggerConfig(...)` cannot take it.
+  final redacted = [...const LoggerConfig().redactedHeaders, 'Idempotency-Key'];
+
+  final client = ApiClientFactory.create(
+    baseUrl: 'https://api.example.com',
+    loggerConfig: LoggerConfig(level: LogLevel.info, redactedHeaders: redacted),
+    errorTrackingConfig: ErrorTrackingConfig(
+      onError: SentrySetup.captureException,
+      redactedHeaders: redacted,
+    ),
+  );
+  // </README>
+  return client;
+}
 
 /// Guards the claims the README makes *about the code*, which nothing else
 /// checks: a stale count or version renders exactly as well as a correct one,
@@ -275,6 +295,39 @@ void main() {
         isEmpty,
         reason: 'shipped but undocumented: ${missing.join(', ')}',
       );
+    });
+
+    // The line used to be given alone, and did not compile once pasted into the
+    // `const LoggerConfig(...)` the README shows elsewhere.
+    test('the block that withholds the idempotency key compiles and does it',
+        () {
+      final own = File('test/readme_claims_test.dart').readAsStringSync();
+      final block = RegExp(r'^  // <README>\n(.*?)^  // </README>$',
+              multiLine: true, dotAll: true)
+          .firstMatch(own)
+          ?.group(1);
+      expect(block, isNotNull,
+          reason: 'the compiled copy of the block is gone from this file');
+
+      final snippet = block!.replaceAll(RegExp('^  ', multiLine: true), '');
+      expect(readme, contains('```dart\n$snippet```'),
+          reason: 'the README block and its compiled copy differ');
+
+      final interceptors = _clientThatWithholdsTheKey().dio.interceptors;
+      for (final redacted in [
+        interceptors
+            .whereType<LoggerInterceptor>()
+            .single
+            .config
+            .redactedHeaders,
+        interceptors
+            .whereType<ErrorTrackingInterceptor>()
+            .single
+            .config
+            .redactedHeaders,
+      ]) {
+        expect(redacted, containsAll(['Authorization', 'Idempotency-Key']));
+      }
     });
 
     // The generalisation of the lists above, and the reason they keep
