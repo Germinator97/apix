@@ -2,23 +2,31 @@
 
 ### Fixed
 
-* A redirect to another server (scheme, host or port) no longer takes your
-  credentials there, with or without `trustedHosts`: the header `headerName` names,
-  `refreshHeaders`, `Authorization`, `X-Api-Key`, `Cookie` and
-  `Proxy-Authorization`. If that server is yours and needs one, name it in
-  `trustedHosts`: all but the last two then follow. A secret under any other name
-  still follows.
-* `Authorization` now follows a redirect to a host of `trustedHosts` and, without
-  `trustedHosts`, from `http` to `https` on the same host (default ports). Dart
-  dropped it in both cases.
+* A redirect to another server (scheme, host or port) no longer takes these headers
+  there: the one `headerName` names, `refreshHeaders`, `Authorization`, `X-Api-Key`,
+  `Cookie` and `Proxy-Authorization`. A secret under any other name still follows.
+* All but the last two still follow to a host of `trustedHosts` (never from `https`
+  to `http`) and, whatever `trustedHosts` says, from `http` to `https` on the same
+  host (default ports). For `Authorization` this is new: Dart dropped it in both
+  cases.
+* `Cookie` never follows, `trustedHosts` or not: a cookie session shared between
+  subdomains no longer survives a redirect from one to another.
+* A token refresh redirected to a server you did not declare loses `refreshHeaders`:
+  if that server answers `401`, the user is signed out. Name it in `trustedHosts`,
+  along with every other host that needs the token.
+* None of this applies on the web, where the browser follows the redirects itself,
+  and it is not tested with native adapters (Cronet, Cupertino).
 * On a request that carries one of those headers, apix follows the redirects itself.
   `Response.realUri` and `redirects` are always whole addresses; `validateCertificate`
   is called for each server; the second server out of reach is a
   `ConnectionException` or a `TimeoutException`, no longer a plain `ApiException`; a
-  `3xx` scripted by a fake adapter is followed.
+  `3xx` scripted by a fake adapter is followed. Once a redirect is followed,
+  `receiveTimeout` also counts the time a request without a body took to connect.
 * `client.dio.httpClientAdapter` is no longer the very object passed as
-  `httpClientAdapter`. The default one is still an `IOHttpClientAdapter`; assigning
-  another after creation removes the protection above.
+  `httpClientAdapter`: casting it back to your own type throws, so keep a reference
+  to yours. On those requests, yours receives a copy of the `RequestOptions`, with
+  `followRedirects: false`. The default one is still an `IOHttpClientAdapter`;
+  assigning another after creation removes the protection above.
 * A `401` from a server reached through a redirect the token may not follow no longer
   starts a refresh.
 
