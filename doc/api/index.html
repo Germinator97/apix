@@ -97,7 +97,7 @@ final response = await client.get&lt;Map&lt;String, dynamic&gt;&gt;('/users');
 <hr>
 <h2 id="installation">Installation</h2>
 <pre class="language-yaml"><code class="language-yaml">dependencies:
-  apix: ^6.1.1
+  apix: ^6.1.2
 </code></pre>
 <pre class="language-bash"><code class="language-bash">flutter pub get
 </code></pre>
@@ -267,6 +267,12 @@ at the next login.</p>
 client actually uses. It returns <code>null</code> when no <code>cacheConfig</code> was given.</p>
 </blockquote>
 <p><strong>Which servers receive the token</strong>: all of them, by default. A request whose path is a whole URL ignores <code>baseUrl</code> and still carries the token — to a CDN or a partner's API as well. <code>trustedHosts: const []</code> keeps it to the origin of <code>baseUrl</code>; add the other hosts that need it: <code>trustedHosts: const ['files.example.com', 'legacy.example.com:8443']</code>. A <code>401</code> from any other server no longer starts a refresh.</p>
+<p><strong>When a server redirects elsewhere</strong>: the header carrying the token, your <code>refreshHeaders</code>, <code>Authorization</code>, <code>X-Api-Key</code>, <code>Cookie</code> and <code>Proxy-Authorization</code> do not follow a redirect to another scheme, host or port, with or without <code>trustedHosts</code>, and a <code>401</code> from there starts no refresh. If that server is yours and needs the header, name it in <code>trustedHosts</code>: everything but <code>Cookie</code> and <code>Proxy-Authorization</code> then follows. Without <code>trustedHosts</code>, they also follow from <code>http</code> to <code>https</code> on the same host, default ports.</p>
+<ul>
+<li>A secret sent under any other name follows every redirect. <code>Options(followRedirects: false)</code> follows none, and the <code>3xx</code> is an error.</li>
+<li><code>ApiClientFactory</code> puts this in the HTTP adapter: pass yours as <code>httpClientAdapter</code>. Assigned to <code>client.dio.httpClientAdapter</code> afterwards, it replaces the protection.</li>
+<li>It is tested with dio's <code>IOHttpClientAdapter</code>, not on a device with native adapters (Cronet, Cupertino).</li>
+</ul>
 <p><strong>Refresh token queue</strong>: If multiple requests fail with 401, only one refresh is triggered and all requests wait then retry automatically. If refresh fails, <code>onAuthFailure</code> is called <strong>once</strong> (not per queued request).</p>
 <p><strong>When a failed refresh signs the user out</strong>: only when it says something about the session.</p>
 <table>
@@ -1946,7 +1952,7 @@ an error.</p>
 <footer>
   <span class="no-break">
     apix
-      6.1.1
+      6.1.2
   </span>
   
 </footer>
