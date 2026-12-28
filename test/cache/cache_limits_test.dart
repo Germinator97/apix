@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -152,6 +153,18 @@ void main() {
 
     Future<Set<String>> keysOf(CacheStorage storage) async =>
         (await storage.keys()).toSet();
+
+    /// What is stored at the very moment of the call. On disk, `keys()` would
+    /// read the directory while an eviction still under way goes on, and could
+    /// show it finished: the files are read here without yielding.
+    FutureOr<Set<String>> storedNow(CacheStorage storage) {
+      if (storage is! FileCacheStorage) return keysOf(storage);
+      return {
+        for (final file in dir.listSync().whereType<File>())
+          (jsonDecode(file.readAsStringSync()) as Map<String, dynamic>)['key']
+              as String,
+      };
+    }
 
     group(name, () {
       test('keeps everything at exactly maxBytes', () async {
@@ -396,13 +409,13 @@ void main() {
         });
 
         test('is called once the storage is back within its limits', () async {
-          final seen = <Future<Set<String>>>[];
+          final seen = <FutureOr<Set<String>>>[];
           late final CacheStorage storage;
           storage = build(
-            maxBytes: one * 3,
+            maxBytes: one * 4,
             onEviction: (key, reason) {
               record(key, reason);
-              seen.add(keysOf(storage));
+              seen.add(storedNow(storage));
             },
           );
 
@@ -410,16 +423,22 @@ void main() {
             'a': fresh(body),
             'b': expired(body),
             'c': fresh(body),
-            'd': fresh('$body$body'),
+            'd': fresh(body),
+            // Three times the weight: one expired entry and two fresh ones go.
+            'e': fresh('x' * (100 + one * 2)),
           });
 
           expect(evictions, [
             ('b', EvictionReason.expired),
             ('a', EvictionReason.maxBytesExceeded),
+            ('c', EvictionReason.maxBytesExceeded),
           ]);
-          expect(await Future.wait(seen), [
-            {'c', 'd'},
-            {'c', 'd'},
+          expect([
+            for (final stored in seen) await stored
+          ], [
+            {'d', 'e'},
+            {'d', 'e'},
+            {'d', 'e'},
           ]);
         });
 
