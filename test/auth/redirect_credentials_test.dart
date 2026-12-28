@@ -28,6 +28,13 @@ void main() {
         auth: trusting(trusted),
       );
 
+  /// No list, and lists that do not name the host of the API.
+  const lists = <List<String>?>[
+    null,
+    [],
+    ['files.example.test'],
+  ];
+
   group('credentialFollows', () {
     test('any credential stays on the server it was sent to', () {
       for (final header in ['Authorization', 'X-Session', 'Cookie']) {
@@ -102,15 +109,14 @@ void main() {
         test('$header follows from http to https on the same host', () {
           const from = 'http://api.example.test/a';
           const to = 'https://api.example.test/a';
-          expect(follows(header, from, to, baseUrl: from), isTrue);
-          // With a list, the list decides.
-          expect(
-              follows(header, from, to, baseUrl: from, trusted: []), isFalse);
-          expect(
-            follows(header, from, to,
-                baseUrl: from, trusted: ['api.example.test']),
-            isTrue,
-          );
+          for (final trusted in [
+            ...lists,
+            ['api.example.test'],
+          ]) {
+            expect(follows(header, from, to, baseUrl: from, trusted: trusted),
+                isTrue,
+                reason: 'trustedHosts: $trusted');
+          }
         });
       }
     });
@@ -120,10 +126,18 @@ void main() {
       for (final (from, to) in [
         ('http://api.example.test:8080/a', 'https://api.example.test/a'),
         ('http://api.example.test/a', 'https://api.example.test:8443/a'),
+        ('http://api.example.test/a', 'http://api.example.test:443/a'),
+        ('https://api.example.test:80/a', 'https://api.example.test/a'),
         ('http://api.example.test/a', 'https://www.api.example.test/a'),
+        ('http://api.example.test/a', 'https://other.test/a'),
         ('https://api.example.test/a', 'http://api.example.test/a'),
       ]) {
-        expect(follows('X-Session', from, to), isFalse, reason: '$from → $to');
+        for (final trusted in lists) {
+          expect(
+              follows('X-Session', from, to, baseUrl: from, trusted: trusted),
+              isFalse,
+              reason: '$from → $to, trustedHosts: $trusted');
+        }
       }
     });
 
@@ -136,12 +150,18 @@ void main() {
             isFalse,
             reason: name,
           );
-          expect(
-            follows(name, 'http://api.example.test/a',
-                'https://api.example.test/a'),
-            isFalse,
-            reason: name,
-          );
+          for (final trusted in [
+            ...lists,
+            ['api.example.test'],
+          ]) {
+            expect(
+              follows(name, 'http://api.example.test/a',
+                  'https://api.example.test/a',
+                  trusted: trusted),
+              isFalse,
+              reason: '$name, trustedHosts: $trusted',
+            );
+          }
         }
       }
     });

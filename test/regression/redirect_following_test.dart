@@ -135,15 +135,29 @@ void main() {
     IOHttpClientAdapter byScheme() =>
         adapterTo((uri) => uri.isScheme('https') ? b.port : a.port);
 
-    const headers = {'Cookie': 'session=synthetic-cookie'};
+    const headers = {
+      'X-Api-Key': syntheticApiKey,
+      'Cookie': 'session=synthetic-cookie',
+      'Proxy-Authorization': 'Basic synthetic-proxy',
+    };
+
+    /// No list, and lists that do not name the host of the API.
+    const lists = <List<String>?>[
+      null,
+      [],
+      ['files.example.test'],
+    ];
+    const listed = ['api.example.test'];
 
     for (final headerName in ['Authorization', 'X-Session']) {
+      /// What the second server receives, by a redirect from one origin to
+      /// another of the other scheme.
       Future<Set<String>> arriving(String from, String to,
           {List<String>? trustedHosts}) async {
-        final (first, second) = from == 'http' ? (a, b) : (b, a);
-        redirect(first, {'/start': '$to://api.example.test/start'});
+        final (first, second) = from.startsWith('https') ? (b, a) : (a, b);
+        redirect(first, {'/start': '$to/start'});
         final client = redirectClient(
-          '$from://api.example.test',
+          from,
           headerName: headerName,
           headers: headers,
           trustedHosts: trustedHosts,
@@ -151,35 +165,85 @@ void main() {
         );
         expect(await statusOf(client.get<dynamic>('/start')), 200);
         expect(first.seen.single.carries(syntheticToken), isTrue);
+        expect(second.seen.single.names, contains('x-trace'));
         return credentialsOf(second.seen.single);
       }
 
-      final name = headerName.toLowerCase();
+      for (final trusted in [...lists, listed]) {
+        test('$headerName follows to https, trustedHosts: $trusted', () async {
+          expect(
+            await arriving(
+                'http://api.example.test', 'https://api.example.test',
+                trustedHosts: trusted),
+            {headerName.toLowerCase(), 'x-api-key'},
+          );
+        });
 
-      test('$headerName follows to https', () async {
-        expect(await arriving('http', 'https'), {name});
-      });
+        for (final port in ['', ':8443']) {
+          test(
+              '$headerName never follows from https$port to http$port, '
+              'trustedHosts: $trusted', () async {
+            expect(
+              await arriving('https://api.example.test$port',
+                  'http://api.example.test$port',
+                  trustedHosts: trusted),
+              isEmpty,
+            );
+          });
+        }
+      }
 
-      test('$headerName follows to https when the list says so', () async {
-        expect(
-          await arriving('http', 'https', trustedHosts: ['api.example.test']),
-          {name},
+      for (final (from, to) in [
+        ('http://api.example.test', 'https://other.test'),
+        ('http://api.example.test', 'https://www.api.example.test'),
+        ('http://api.example.test', 'https://api.example.test:8443'),
+        ('http://api.example.test:8080', 'https://api.example.test'),
+      ]) {
+        for (final trusted in lists) {
+          test('$headerName stays, $from to $to, trustedHosts: $trusted',
+              () async {
+            expect(await arriving(from, to, trustedHosts: trusted), isEmpty);
+          });
+        }
+      }
+    }
+
+    for (final trusted in lists) {
+      test('refreshHeaders follow to https, trustedHosts: $trusted', () async {
+        a.answer = (r) => r.path == '/auth/refresh'
+            ? (303, 'https://api.example.test/end')
+            : (a.seen.length == 1 ? 401 : 200, null);
+        final client = redirectClient(
+          'http://api.example.test',
+          trustedHosts: trusted,
+          refreshHeaders: {'X-Refresh-Key': syntheticRefreshKey},
+          adapter: byScheme(),
         );
+        expect(await statusOf(client.get<dynamic>('/start')), 200);
+        expect(credentialsOf(b.seen.single), {'x-refresh-key'});
       });
 
-      test('$headerName does not when the list does not', () async {
-        expect(await arriving('http', 'https', trustedHosts: []), isEmpty);
-      });
-
-      test('$headerName never follows to http', () async {
-        expect(await arriving('https', 'http'), isEmpty);
-      });
-
-      test('$headerName never follows to http, listed or not', () async {
-        expect(
-          await arriving('https', 'http', trustedHosts: ['api.example.test']),
-          isEmpty,
+      test('a 401 from https refreshes and replays, trustedHosts: $trusted',
+          () async {
+        const renewed = 'synthetic-renewed-token';
+        final tokens = StubTokenProvider(
+          accessToken: syntheticToken,
+          refreshToken: syntheticRefreshToken,
         );
+        redirect(a, {'/start': 'https://api.example.test/start'});
+        b.answer = (r) => r.carries(renewed) ? null : (401, null);
+        final client = redirectClient(
+          'http://api.example.test',
+          trustedHosts: trusted,
+          tokens: tokens,
+          onTokenRefreshed: (_) async => tokens.accessToken = renewed,
+          adapter: byScheme(),
+        );
+        expect(await statusOf(client.get<dynamic>('/start')), 200);
+        expect(
+            a.seen.map((r) => r.path), ['/start', '/auth/refresh', '/start']);
+        expect(b.seen, hasLength(2));
+        expect(b.seen.first.carries(syntheticToken), isTrue);
       });
     }
   });

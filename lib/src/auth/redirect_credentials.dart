@@ -31,7 +31,8 @@ const Set<String> singleServerCredentials = {
 ///
 /// [AuthConfig.trusts] is not asked when there is no list: it then says yes to
 /// every server, which is about an address the app chose. This one was chosen
-/// by a server.
+/// by a server. Nor is it asked for a host that moves to `https`: see
+/// [_isUpgrade].
 bool credentialFollows(
   String header, {
   required Uri from,
@@ -41,8 +42,9 @@ bool credentialFollows(
 }) {
   if (_isSameServer(from, to)) return true;
   if (singleServerCredentials.contains(header.toLowerCase())) return false;
+  if (_isUpgrade(from, to)) return true;
   if (from.isScheme('https') && !to.isScheme('https')) return false;
-  if (auth == null || auth.trustedHosts == null) return _isUpgrade(from, to);
+  if (auth == null || auth.trustedHosts == null) return false;
   return auth.trusts(to, baseUrl: baseUrl);
 }
 
@@ -76,7 +78,8 @@ bool _isSameServer(Uri a, Uri b) =>
 /// The same host, from plain `http` to `https`, both on their default port.
 ///
 /// The credential has already travelled in clear by then, and dropping it would
-/// break the clients whose `baseUrl` was left on `http`.
+/// break the clients whose `baseUrl` was left on `http`. `trustedHosts` has no
+/// say: it is about other hosts than this one.
 bool _isUpgrade(Uri from, Uri to) =>
     from.isScheme('http') &&
     from.port == 80 &&
