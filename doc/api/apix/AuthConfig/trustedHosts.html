@@ -78,12 +78,15 @@ request.</p>
 <a href="../../apix/AuthConfig/headerName.html">headerName</a>, the <a href="../../apix/AuthConfig/refreshHeaders.html">refreshHeaders</a>, <code>Authorization</code>, <code>X-Api-Key</code>, <code>Cookie</code>
 and <code>Proxy-Authorization</code> do not follow one to another scheme, host or
 port, whoever set them, and a <code>401</code> from there starts no refresh. All but
-the last two still follow to a host of this list or, without a list, from
-<code>http</code> to <code>https</code> on the same host (default ports). A header dropped on the
-way does not come back, even if the chain returns to the first server.</p>
+the last two still follow to a host of this list and, whatever the list
+says, from <code>http</code> to <code>https</code> on the same host (default ports). A header
+dropped on the way does not come back, even if the chain returns to the
+first server.</p>
 <p>A secret sent under any other name follows every redirect. Set
 <code>followRedirects: false</code> in the <code>Options</code> of a request to follow none: the
 <code>3xx</code> is then an error.</p>
+<p>None of this applies on the web, where the browser follows the redirects
+itself, and it is not tested with native adapters (Cronet, Cupertino).</p>
 </section>
 
       
