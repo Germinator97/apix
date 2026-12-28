@@ -281,15 +281,14 @@ void main() async {
 
     // (v2.3.0+) POST is not retried by default. Opt in per request with
     // forceRetry() when the call is safe to replay — e.g. protected by an
-    // Idempotency-Key so the server collapses duplicates.
+    // Idempotency-Key so the server collapses duplicates. The key alone would
+    // not have it replayed.
     final order = await client.postAndDecode(
       '/orders',
       {'quantity': 2},
       User.fromJson,
-      options: Options(
-        headers: {'Idempotency-Key': 'a1b2c3d4'},
-        extra: {forceRetryKey: true},
-      ),
+      options: Options(extra: {forceRetryKey: true})
+          .withIdempotencyKey(ApiClient.generateIdempotencyKey()),
     );
     debugPrint('Order placed by: ${order.name}');
 

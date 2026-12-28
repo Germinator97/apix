@@ -17,8 +17,8 @@ See `example.dart` for:
 - Retry interceptor configuration, `respectRetryAfter` and
   `retryOnConnectionError` included
 - Method-aware retry: idempotent methods only by default (`retryableMethods`),
-  with a per-request `forceRetry()` opt-in for a POST protected by an
-  `Idempotency-Key`
+  with a per-request `forceRetry()` opt-in for a POST protected by
+  `withIdempotencyKey()`
 - Cache interceptor with strategies, and `varyHeaders` scoping entries to the
   caller
 - A cache on disk bounded by count and by size, `onEviction` reporting what the

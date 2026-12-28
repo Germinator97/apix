@@ -261,6 +261,8 @@ void main() {
       const additions = {
         'maxBytes': 'a cache bounded by size',
         'onEviction': 'what a limit removed',
+        'withIdempotencyKey': 'a key on any write',
+        'generateIdempotencyKey': 'a key to send',
       };
 
       final missing = additions.entries

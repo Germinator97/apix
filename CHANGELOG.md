@@ -5,6 +5,8 @@
 * `maxBytes` and `onEviction` on `InMemoryCacheStorage` and `FileCacheStorage`, off
   by default: the total size of the entries is bounded, and each entry a limit
   removes or refuses is reported with an `EvictionReason`.
+* `Options.withIdempotencyKey` and `ApiClient.generateIdempotencyKey()`. The key
+  does not enable a retry: pair it with `forceRetry()`.
 
 ## 6.1.2
 

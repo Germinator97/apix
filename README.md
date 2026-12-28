@@ -520,14 +520,11 @@ final response = await client.get<Map<String, dynamic>>(
 );
 
 // Force-retry a non-idempotent request that is safe to replay
-// (e.g. a POST protected by an Idempotency-Key)
+// (e.g. a POST protected by an idempotency key, see below)
 final order = await client.post<Map<String, dynamic>>(
   '/orders',
   data: payload,
-  options: Options(
-    headers: {'Idempotency-Key': idempotencyKey},
-    extra: {forceRetryKey: true},
-  ),
+  options: Options(extra: {forceRetryKey: true}).withIdempotencyKey(key),
 );
 ```
 
@@ -543,6 +540,55 @@ deterministic sequence — and note that any test asserting an exact delay needs
 it. A server-named `Retry-After` is never jittered.
 
 **`Retry-After` header (RFC 7231 §7.1.3)**: when `respectRetryAfter` is `true` (default), responses carrying a `Retry-After` header — typically on `429 Too Many Requests` or `503 Service Unavailable` — are honored. Both delta-seconds (`"60"`) and HTTP-date (`"Wed, 21 Oct 2026 07:28:00 GMT"`) formats are parsed. The resolved delay is capped at `maxDelayMs`. Falls back to exponential backoff if the header is absent or malformed.
+
+#### Idempotency keys — `withIdempotencyKey()`
+
+A write can reach the server twice: the app is killed before the answer and sends
+it again, the user taps twice, a retry follows a `502`. A server that honours the
+`Idempotency-Key` header carries it out once:
+
+```dart
+// One key per operation. Keep it until the operation is settled.
+final key = ApiClient.generateIdempotencyKey(); // a random UUID v4
+
+final order = await client.postAndDecode(
+  '/orders',
+  payload,
+  Order.fromJson,
+  options: Options().withIdempotencyKey(key),
+);
+```
+
+It goes with every method that takes `options`, and replaces an `Idempotency-Key`
+already in their headers. A blank key, or one that is not printable ASCII on a
+single line, throws an `ArgumentError`.
+
+**The key does not enable a retry.** A `POST` or a `PATCH` with a key alone is not
+retried on a `5xx`. To have it retried, ask with `forceRetry()`, which at the call
+site is `Options(extra: {forceRetryKey: true})`. Every attempt carries the same key,
+as do the retries a `PUT` or a `DELETE` gets by default and the replay that follows
+a token refresh.
+
+**The key is not redacted by default.** It appears in clear in the headers the
+logger prints and in the context the error tracker receives. To withhold it, add the
+header to the `redactedHeaders` of your `LoggerConfig` and of your
+`ErrorTrackingConfig`; the list replaces the default one, so repeat that:
+
+```dart
+redactedHeaders: [...const LoggerConfig().redactedHeaders, 'Idempotency-Key'],
+```
+
+**If you extended deduplication to `POST`**: two concurrent requests with the same
+body are one, even under two different keys. The second caller gets the answer of
+the first, and its key is never sent. To tell them apart, add the header to the
+`varyHeaders` of the `DeduplicationConfig` or `CacheConfig` that lists `POST`:
+
+```dart
+deduplicationConfig: const DeduplicationConfig(
+  methods: ['GET', 'POST'],
+  varyHeaders: ['Authorization', 'Idempotency-Key'],
+),
+```
 
 ---
 
