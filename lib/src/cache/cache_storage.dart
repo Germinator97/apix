@@ -1,4 +1,6 @@
 import 'cache_entry.dart';
+import 'cache_eviction.dart';
+import 'cache_record.dart';
 
 /// Abstract interface for cache storage backends.
 ///
@@ -78,16 +80,35 @@ abstract class CacheStorage {
 ///
 /// Suitable for testing and short-lived caches that don't need persistence.
 ///
-/// When [maxEntries] is set, the oldest entries are evicted when the limit
-/// is exceeded (FIFO eviction).
+/// When [maxEntries] or [maxBytes] is set, the oldest entries are evicted when
+/// the limit is exceeded (FIFO eviction), expired ones first.
 class InMemoryCacheStorage implements CacheStorage {
   final Map<String, CacheEntry> _cache = {};
+
+  /// Weight of each entry, filled only when [maxBytes] is set.
+  final Map<String, int> _sizes = {};
+
+  /// Sum of [_sizes].
+  int _totalBytes = 0;
 
   /// Maximum number of entries to keep. `null` means unlimited.
   final int? maxEntries;
 
-  /// Creates an [InMemoryCacheStorage] with an optional size limit.
-  InMemoryCacheStorage({this.maxEntries});
+  /// Maximum total weight of the entries, in bytes. `null` means unlimited.
+  ///
+  /// An entry weighs its key, body and headers written as UTF-8 JSON — what
+  /// `FileCacheStorage` would write for it. The memory it takes differs.
+  ///
+  /// An entry that weighs more than the limit on its own is not stored.
+  final int? maxBytes;
+
+  /// Called for each entry a limit evicts or refuses — see [EvictionReason].
+  final CacheEvictionCallback? onEviction;
+
+  /// Creates an [InMemoryCacheStorage] with optional limits.
+  InMemoryCacheStorage({this.maxEntries, this.maxBytes, this.onEviction})
+      : assert(maxBytes == null || maxBytes > 0,
+            'maxBytes must be positive, or null to disable the limit');
 
   @override
   Future<CacheEntry?> get(String key) async {
@@ -98,45 +119,78 @@ class InMemoryCacheStorage implements CacheStorage {
 
   @override
   Future<void> set(String key, CacheEntry entry) async {
+    final limit = maxBytes;
+    if (limit != null) {
+      final size = cacheRecordSize(encodeCacheRecord(key, entry));
+      if (size > limit) {
+        _drop(key);
+        notifyEviction(onEviction, key, EvictionReason.oversized);
+        return;
+      }
+      _totalBytes += size - (_sizes[key] ?? 0);
+      _sizes[key] = size;
+    }
     _cache[key] = entry;
-    _evictIfNeeded();
+    _evictIfNeeded(key);
   }
 
-  /// Evicts entries when the cache exceeds [maxEntries].
+  /// Removes an entry and its weight.
+  void _drop(String key) {
+    _cache.remove(key);
+    _totalBytes -= _sizes.remove(key) ?? 0;
+  }
+
+  bool get _isOverBytes => maxBytes != null && _totalBytes > maxBytes!;
+
+  bool get _isWithinLimits =>
+      !_isOverBytes && (maxEntries == null || _cache.length <= maxEntries!);
+
+  /// Evicts entries until the cache is within [maxEntries] and [maxBytes].
   ///
   /// Expired entries go first — they are the ones least likely to be served
   /// again — then the oldest inserted (FIFO). Evicting purely by insertion
   /// order would drop a fresh entry while keeping a stale one.
-  void _evictIfNeeded() {
-    if (maxEntries == null || _cache.length <= maxEntries!) return;
+  void _evictIfNeeded(String written) {
+    if (_isWithinLimits) return;
 
-    var excess = _cache.length - maxEntries!;
+    // Rewriting a key leaves it where it was, so a body that grew can pass
+    // [maxBytes] while being the oldest: the entry just written goes last.
+    final candidates = [..._cache.keys.where((key) => key != written), written];
+    final evicted = <(String, EvictionReason)>[];
 
-    final expired = _cache.entries
-        .where((e) => e.value.isExpired)
-        .map((e) => e.key)
-        .take(excess)
-        .toList();
-    for (final key in expired) {
-      _cache.remove(key);
+    for (final key in candidates) {
+      if (_isWithinLimits) break;
+      if (!_cache[key]!.isExpired) continue;
+      _drop(key);
+      evicted.add((key, EvictionReason.expired));
     }
 
-    excess -= expired.length;
-    if (excess <= 0) return;
+    for (final key in candidates) {
+      if (_isWithinLimits) break;
+      if (!_cache.containsKey(key)) continue;
+      final reason = _isOverBytes
+          ? EvictionReason.maxBytesExceeded
+          : EvictionReason.maxEntriesExceeded;
+      _drop(key);
+      evicted.add((key, reason));
+    }
 
-    for (final key in _cache.keys.take(excess).toList()) {
-      _cache.remove(key);
+    // Once everything is settled: the callback may write or remove.
+    for (final (key, reason) in evicted) {
+      notifyEviction(onEviction, key, reason);
     }
   }
 
   @override
   Future<void> remove(String key) async {
-    _cache.remove(key);
+    _drop(key);
   }
 
   @override
   Future<void> clear() async {
     _cache.clear();
+    _sizes.clear();
+    _totalBytes = 0;
   }
 
   @override
@@ -156,9 +210,7 @@ class InMemoryCacheStorage implements CacheStorage {
   @override
   Future<int> removeWhere(bool Function(String key) predicate) async {
     final keysToRemove = _cache.keys.where(predicate).toList();
-    for (final key in keysToRemove) {
-      _cache.remove(key);
-    }
+    keysToRemove.forEach(_drop);
     return keysToRemove.length;
   }
 

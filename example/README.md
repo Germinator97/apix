@@ -21,6 +21,8 @@ See `example.dart` for:
   `Idempotency-Key`
 - Cache interceptor with strategies, and `varyHeaders` scoping entries to the
   caller
+- A cache on disk bounded by count and by size, `onEviction` reporting what the
+  limits remove
 - Logger interceptor with header redaction
 - Typed response deserialization (3 levels: standard / parse-decode / data)
 - A binary download with `getAndReadBytes`: the bytes with their headers and

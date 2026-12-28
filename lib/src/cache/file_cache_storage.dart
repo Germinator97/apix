@@ -5,6 +5,8 @@ import 'dart:math' show Random;
 import 'package:crypto/crypto.dart';
 
 import 'cache_entry.dart';
+import 'cache_eviction.dart';
+import 'cache_record.dart';
 import 'cache_storage.dart';
 
 /// A [CacheStorage] that survives process restarts by writing one JSON file
@@ -47,6 +49,7 @@ import 'cache_storage.dart';
 ///   unlike [InMemoryCacheStorage]: a process cache disappears when the app
 ///   closes, a disk cache does not. Left unbounded, this one would grow for
 ///   the lifetime of the install.
+/// - [maxBytes] caps what they weigh, and is off by default.
 class FileCacheStorage implements CacheStorage {
   /// Directory holding the cache files. Created on first write if missing.
   final Directory directory;
@@ -59,14 +62,36 @@ class FileCacheStorage implements CacheStorage {
   /// Disabling it is a deliberate choice, not a default: an unbounded cache on
   /// disk keeps every response the app has ever made until something else
   /// clears it. Bounding by **count** is a coarse proxy for size — one entry
-  /// holds one response body, so a few large payloads still add up. Size-aware
-  /// eviction is tracked separately.
+  /// holds one response body, so a few large payloads still add up: see
+  /// [maxBytes].
   final int? maxEntries;
 
+  /// Maximum total size of the entries on disk, in bytes. `null`, the default,
+  /// sets no limit.
+  ///
+  /// Applied along with [maxEntries], after each write: a directory already
+  /// over the limit is brought back under it by the first one. Same order,
+  /// expired entries first, then the least recently written. An entry larger
+  /// than the limit on its own is not stored.
+  ///
+  /// Counts the files as they are: the key, body and headers as JSON, or the
+  /// encrypted text under `EncryptedCacheStorage`. One storage per directory:
+  /// what a second one writes is not counted until the next scan.
+  final int? maxBytes;
+
+  /// Called for each entry a limit evicts or refuses — see [EvictionReason].
+  final CacheEvictionCallback? onEviction;
+
   /// Creates a [FileCacheStorage] writing into [directory].
-  FileCacheStorage(this.directory, {this.maxEntries = 200})
-      : assert(maxEntries == null || maxEntries > 0,
-            'maxEntries must be positive, or null to disable the cap');
+  FileCacheStorage(
+    this.directory, {
+    this.maxEntries = 200,
+    this.maxBytes,
+    this.onEviction,
+  })  : assert(maxEntries == null || maxEntries > 0,
+            'maxEntries must be positive, or null to disable the cap'),
+        assert(maxBytes == null || maxBytes > 0,
+            'maxBytes must be positive, or null to disable the limit');
 
   /// Files written by this storage: a sha256 hex digest plus `.json`.
   ///
@@ -98,6 +123,16 @@ class FileCacheStorage implements CacheStorage {
   /// look when the count could plausibly have passed [maxEntries]. The listing
   /// plus one read per file used to run on **every** cached response.
   int? _knownCount;
+
+  /// Total size of the files as far as this storage knows: never less than what
+  /// it wrote, or null before the first scan.
+  ///
+  /// Nothing that deletes lowers it. The next scan does, and one entry too many
+  /// in the total only brings that scan forward.
+  int? _knownBytes;
+
+  /// The write in progress, when [maxBytes] has them wait for each other.
+  Future<void> _lastWrite = Future<void>.value();
 
   File _fileFor(String key) {
     final digest = sha256.convert(utf8.encode(key)).toString();
@@ -131,15 +166,34 @@ class FileCacheStorage implements CacheStorage {
   }
 
   @override
-  Future<void> set(String key, CacheEntry entry) async {
-    if (!directory.existsSync()) {
-      await directory.create(recursive: true);
-    }
+  Future<void> set(String key, CacheEntry entry) {
+    if (maxBytes == null) return _write(key, entry);
+
+    // One write at a time under a byte limit: two evictions side by side would
+    // each work from a total the other is changing.
+    final write = _lastWrite.then((_) => _write(key, entry));
+    _lastWrite = write.then((_) {}, onError: (Object _) {});
+    return write;
+  }
+
+  Future<void> _write(String key, CacheEntry entry) async {
     final file = _fileFor(key);
     // The original key is stored alongside the entry: the filename is a
     // digest, so it cannot be reversed, and [keys] would have nothing to
     // return without it.
-    final payload = jsonEncode({'key': key, 'entry': entry.toJson()});
+    final payload = encodeCacheRecord(key, entry);
+
+    final limit = maxBytes;
+    final size = limit == null ? 0 : cacheRecordSize(payload);
+    if (limit != null && size > limit) {
+      await _discard(file);
+      notifyEviction(onEviction, key, EvictionReason.oversized);
+      return;
+    }
+
+    if (!directory.existsSync()) {
+      await directory.create(recursive: true);
+    }
 
     // Write then rename, so a concurrent reader sees either the old entry or
     // the new one — never a truncated file. The counter keeps two concurrent
@@ -152,71 +206,131 @@ class FileCacheStorage implements CacheStorage {
     await temp.writeAsString(payload, flush: true);
     await temp.rename(file.path);
 
-    // Counted optimistically: overwriting an existing key inflates this, which
+    // Counted optimistically: overwriting an existing key inflates both, which
     // only costs an extra scan. Under-counting would be the dangerous
     // direction, since it would skip an eviction that was due.
     if (_knownCount != null) _knownCount = _knownCount! + 1;
-    await _evictIfNeeded();
+    if (_knownBytes != null) _knownBytes = _knownBytes! + size;
+    await _evictIfNeeded(file);
   }
 
-  /// Deletes entries once the directory holds more than [maxEntries].
+  /// Whether [count] entries weighing [bytes] respect both limits.
+  bool _fits(int count, int bytes) =>
+      (maxEntries == null || count <= maxEntries!) &&
+      (maxBytes == null || bytes <= maxBytes!);
+
+  /// Deletes entries once the directory is past [maxEntries] or [maxBytes].
   ///
   /// Expired ones go first — they are the least likely to be served again —
-  /// then the oldest written. Runs after each write, which is the only moment
-  /// the count can grow.
-  Future<void> _evictIfNeeded() async {
-    final limit = maxEntries;
-    if (limit == null) return;
-
-    // Skip the scan while the running count says there is nothing to do. Only
-    // an unknown count (first write of the process) or one at the limit is
+  /// then the oldest written, [written] last of all. Runs after each write,
+  /// which is the only moment the directory can grow.
+  Future<void> _evictIfNeeded(File written) async {
+    // Skip the scan while the running totals say there is nothing to do. Only
+    // an unknown one (first write of the process) or one past its limit is
     // worth walking the directory for.
-    final known = _knownCount;
-    if (known != null && known <= limit) return;
+    final mayExceedCount = maxEntries != null &&
+        (_knownCount == null || _knownCount! > maxEntries!);
+    final mayExceedBytes =
+        maxBytes != null && (_knownBytes == null || _knownBytes! > maxBytes!);
+    if (!mayExceedCount && !mayExceedBytes) return;
 
-    final files = <File>[];
+    final writtenName = written.uri.pathSegments.last;
+    final files = <_StoredFile>[];
+    _StoredFile? last;
+    var bytes = 0;
     await for (final file in _ownedFiles()) {
-      files.add(file);
-    }
-    _knownCount = files.length;
-    if (files.length <= limit) return;
-
-    var excess = files.length - limit;
-
-    // Expired first.
-    for (final file in files.toList()) {
-      if (excess == 0) break;
-      final record = await _readRecord(file);
-      if (record == null || record.entry.isExpired) {
-        await _discard(file);
-        files.remove(file);
-        excess--;
+      final size = maxBytes == null ? 0 : _sizeOf(file);
+      if (size == null) continue;
+      bytes += size;
+      final stored = _StoredFile(file, size);
+      if (file.uri.pathSegments.last == writtenName) {
+        last = stored;
+      } else {
+        files.add(stored);
       }
     }
-    if (excess == 0) {
-      _knownCount = limit;
-      return;
+    if (last != null) files.add(last);
+
+    var count = files.length;
+    _knownCount = count;
+    _knownBytes = bytes;
+    if (_fits(count, bytes)) return;
+
+    final evicted = <(String, EvictionReason)>[];
+
+    Future<void> evict(_StoredFile stored, EvictionReason reason) async {
+      final deleted = await _discard(stored.file);
+      // A file we cannot delete still takes its place.
+      if (!deleted && stored.file.existsSync()) return;
+      count--;
+      bytes -= stored.size;
+      // Not deleted by us means someone else did, and it is not our eviction.
+      // An unreadable file never was an entry: it has no key to report.
+      final key = stored.key;
+      if (deleted && key != null) evicted.add((key, reason));
+    }
+
+    // Expired first.
+    final valid = <_StoredFile>[];
+    for (final stored in files) {
+      if (_fits(count, bytes)) break;
+      final record = await _readRecord(stored.file);
+      stored.key = record?.key;
+      if (record == null || record.entry.isExpired) {
+        await evict(stored, EvictionReason.expired);
+      } else {
+        valid.add(stored);
+      }
     }
 
     // Then the oldest written. `lastModified` is what the filesystem knows;
-    // the entry's own createdAt would need a read per file for no better
-    // ordering, since both move together on every write.
-    final byAge = <MapEntry<File, DateTime>>[];
-    for (final file in files) {
-      try {
-        byAge.add(MapEntry(file, file.lastModifiedSync()));
-      } catch (_) {
-        // Vanished under us: nothing left to evict.
+    // the entry's own createdAt would order them no better, since both move
+    // together on every write.
+    if (!_fits(count, bytes)) {
+      final byAge = <MapEntry<_StoredFile, DateTime>>[];
+      for (final stored in valid) {
+        try {
+          byAge.add(MapEntry(stored, stored.file.lastModifiedSync()));
+        } catch (_) {
+          // Vanished under us: nothing left to evict.
+          count--;
+          bytes -= stored.size;
+        }
+      }
+      byAge.sort((a, b) {
+        if (identical(a.key, last)) return 1;
+        if (identical(b.key, last)) return -1;
+        return a.value.compareTo(b.value);
+      });
+
+      for (final entry in byAge) {
+        if (_fits(count, bytes)) break;
+        final overBytes = maxBytes != null && bytes > maxBytes!;
+        await evict(
+          entry.key,
+          overBytes
+              ? EvictionReason.maxBytesExceeded
+              : EvictionReason.maxEntriesExceeded,
+        );
       }
     }
-    byAge.sort((a, b) => a.value.compareTo(b.value));
 
-    for (final entry in byAge.take(excess)) {
-      await _discard(entry.key);
+    _knownCount = count;
+    _knownBytes = bytes;
+
+    // Once everything is settled: the callback may write or remove.
+    for (final (key, reason) in evicted) {
+      notifyEviction(onEviction, key, reason);
     }
+  }
 
-    // Whichever pass did the work, the directory is back at the limit.
-    _knownCount = limit;
+  /// The size of a file, or null if it vanished since it was listed.
+  int? _sizeOf(File file) {
+    try {
+      return file.lengthSync();
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -309,14 +423,30 @@ class FileCacheStorage implements CacheStorage {
   }
 
   /// Deletes a file, ignoring the case where it is already gone.
-  Future<void> _discard(File file) async {
+  ///
+  /// Returns whether this call deleted it.
+  Future<bool> _discard(File file) async {
     try {
-      if (file.existsSync()) await file.delete();
+      if (!file.existsSync()) return false;
+      await file.delete();
+      return true;
     } catch (_) {
       // A file we cannot delete is a file we will re-read and discard again;
       // failing the caller's request over it would be worse.
+      return false;
     }
   }
+}
+
+/// A file met by the scan, its size read once.
+class _StoredFile {
+  _StoredFile(this.file, this.size);
+
+  final File file;
+  final int size;
+
+  /// The entry's key, once the file has been read. Null if it cannot be.
+  String? key;
 }
 
 class _Record {

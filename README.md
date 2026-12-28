@@ -713,8 +713,8 @@ final removed = await client.cacheInterceptor!.evictExpired();
 ```
 
 Worth calling at logout or on a memory-pressure signal; not worth calling
-routinely, since `FileCacheStorage` bounds itself by count and an expired entry
-is still what serves the user when the network is gone.
+routinely, since `FileCacheStorage` bounds itself and an expired entry is still
+what serves the user when the network is gone.
 
 #### The TTL is a guarantee
 
@@ -744,6 +744,40 @@ final client = ApiClientFactory.create(
 > ⚠️ Entries are stored **in clear text**. Never cache credentials, tokens,
 > or personal data you would not write to a log. Prefer a cache
 > directory the OS may purge over a backed-up documents directory.
+
+#### Bounding the cache — `maxBytes` and `onEviction`
+
+`FileCacheStorage` keeps 200 entries unless told otherwise, `InMemoryCacheStorage`
+as many as come. A count says little about size, so both also take `maxBytes`, off
+by default:
+
+```dart
+storage: FileCacheStorage(
+  Directory('${dir.path}/apix_cache'),
+  maxBytes: 20 * 1024 * 1024, // along with the 200 entries, not instead
+  onEviction: (key, reason) => analytics.count('cache.${reason.name}'),
+),
+```
+
+Past a limit, expired entries go first, then the oldest. An entry larger than
+`maxBytes` on its own is not stored, and the one it was to replace is removed: its
+callers keep getting their response, from the network.
+
+`maxBytes` counts the serialized text of the entries (key, body and headers as
+UTF-8 JSON, the size of the file on disk), not the memory they take; under
+`EncryptedCacheStorage` it counts the encrypted text. There, set the limits on the
+`delegate`, and expect fewer entries for the same `maxBytes`.
+
+`onEviction` is told of what a limit removed or refused, never of what you removed
+yourself (`clearCache()`, an invalidation). The key it receives holds the query
+values in clear.
+
+| `EvictionReason` | The entry |
+|------------------|-----------|
+| `expired` | was past its TTL, and went first |
+| `maxEntriesExceeded` | was the oldest, with too many entries |
+| `maxBytesExceeded` | was the oldest, with too many bytes |
+| `oversized` | was larger than `maxBytes` on its own, and was not stored |
 
 ---
 
@@ -1590,6 +1624,7 @@ read. Named here because the signature alone does not.
 | `onRetry` | `RetryAttempt` | `attempt` (0-indexed), `delay`, `cause`, `statusCode` |
 | `cacheConfig.onCacheHit` | `CacheHit` | `key`, `method`, `uri`, `isStale`, `statusCode` |
 | `cacheConfig.onCacheError` | `CacheFailure` | `operation` (`CacheOperation`), `key`, `error`, `stackTrace` |
+| `onEviction`, on the storage | `String`, `EvictionReason` | the key, and why a limit removed or refused its entry |
 | `SecureStorageService.onBeforeRecoveryDelete` | `SecureStorageRecovery` | `operation` (`SecureStorageOperation`), `key`, `error`, `isFullWipe` |
 | `tracingConfig.startSpan` | *returns* `ApiSpan?` | `setData()`, `finish({statusCode})` — return `null` to skip |
 | `errorTrackingConfig.onError` | `ApiException` | the **typed** exception, never the raw `DioException` |

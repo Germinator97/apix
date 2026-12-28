@@ -1,3 +1,11 @@
+## Unreleased
+
+### Added
+
+* `maxBytes` and `onEviction` on `InMemoryCacheStorage` and `FileCacheStorage`, off
+  by default: the total size of the entries is bounded, and each entry a limit
+  removes or refuses is reported with an `EvictionReason`.
+
 ## 6.1.2
 
 ### Fixed

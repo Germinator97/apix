@@ -257,7 +257,25 @@ void main() {
       );
     });
 
-    // The generalisation of the two lists above, and the reason they keep
+    test('every 6.2.0 addition is mentioned', () {
+      const additions = {
+        'maxBytes': 'a cache bounded by size',
+        'onEviction': 'what a limit removed',
+      };
+
+      final missing = additions.entries
+          .where((e) => !readme.contains(e.key))
+          .map((e) => '${e.key} (${e.value})')
+          .toList();
+
+      expect(
+        missing,
+        isEmpty,
+        reason: 'shipped but undocumented: ${missing.join(', ')}',
+      );
+    });
+
+    // The generalisation of the lists above, and the reason they keep
     // going stale: a per-release relevé has to be extended by hand, so it
     // records the releases someone remembered. This one is derived from the
     // barrel, so it covers what is exported rather than what was recalled.

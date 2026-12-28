@@ -187,6 +187,10 @@ void main() async {
         delegate: FileCacheStorage(
           Directory('${cacheDir.path}/apix_cache'),
           maxEntries: 200,
+          // Along with the count: a few large bodies weigh more than many
+          // small ones.
+          maxBytes: 20 * 1024 * 1024,
+          onEviction: (key, reason) => debugPrint('evicted: ${reason.name}'),
         ),
         encrypt: appCipher.seal,
         decrypt: appCipher.open,
