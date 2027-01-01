@@ -3,6 +3,8 @@
 /// Handed to [CacheEvictionCallback]. There is no value for an entry *you*
 /// removed: `remove()`, `clear()` and the invalidations of `CacheInterceptor`
 /// are not reported, so what the callback counts is the pressure on the cache.
+/// One exception, with `FileCacheStorage`: an entry you remove while a limit is
+/// evicting it may still be reported.
 enum EvictionReason {
   /// The storage held more than `maxEntries`, and this entry was the oldest.
   maxEntriesExceeded,

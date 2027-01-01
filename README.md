@@ -833,10 +833,12 @@ On disk:
 - A write cut short (app killed, disk full) can leave a temporary file. Neither
   limit counts it; only `clearCache()`, or `clear()` on the storage, removes it.
 
-`onEviction` is told of what a limit removed or refused, never of what you removed
-yourself (`clearCache()`, an invalidation). The key it receives holds the query
-values in clear. It may read the storage or remove from it, but must not write back
-the entry it is told of: that evicts in turn and calls it again, over and over.
+`onEviction` is told of what a limit removed or refused, not of what you removed
+yourself (`clearCache()`, an invalidation). One exception, on disk: an entry you
+remove while a limit is evicting it may still be reported. The key it receives holds
+the query values in clear. It may read the storage or remove from it, but must not
+write back the entry it is told of: that evicts in turn and calls it again, over and
+over.
 
 | `EvictionReason` | The entry |
 |------------------|-----------|
