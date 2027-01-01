@@ -85,10 +85,10 @@ has refused nothing. The caller receives an <code>ApiException</code> with the
 <code>HandshakeException</code> in <code>originalError</code>.</p>
 <p>A <code>400</code> that claims JSON and cannot be read keeps the session with
 <code>refreshEndpoint</code>, and ends it when your <code>onRefresh</code> sent it with a plain
-<a href="https://pub.dev/documentation/dio/5.11.1/dio/Dio-class.html">Dio</a>, which drops the status of a body it cannot decode.</p>
+<a href="https://pub.dev/documentation/dio/5.12.0/dio/Dio-class.html">Dio</a>, which drops the status of a body it cannot decode.</p>
 <p>The <code>error</code> parameter contains the reason for the failure, which can be:</p>
 <ul>
-<li>A <a href="https://pub.dev/documentation/dio/5.11.1/dio/DioException-class.html">DioException</a> if the refresh HTTP call failed</li>
+<li>A <a href="https://pub.dev/documentation/dio/5.12.0/dio/DioException-class.html">DioException</a> if the refresh HTTP call failed</li>
 <li>A <code>TokenProviderException</code> if the storage or the
 <a href="../apix/OnTokenRefreshedCallback.html">OnTokenRefreshedCallback</a> threw, with <code>refreshEndpoint</code></li>
 <li>Whatever your <code>onRefresh</code> threw, as it is</li>

@@ -66,9 +66,9 @@ limits. A callback that throws, or returns a future that fails, is ignored.</p>
 <p>Once per entry holds within one storage: two <code>FileCacheStorage</code> on the same
 directory, in two isolates for instance, may both report the same one.</p>
 <p>Reading the storage and removing from it are safe here. So is writing one
-entry of your own, always under the same key, fresh and within <code>maxBytes</code>.
-Never write back the entry reported, nor a new key each time: such a write
-evicts in turn and calls this again, over and over.</p>
+entry of your own, always under the same key, fresh and within <code>maxBytes</code>,
+even when it is the one reported. Never write back any other entry reported,
+nor a new key each time: such a write can call this again, over and over.</p>
 <p>The key holds the query values of the request in clear, like every cache key:
 cut it at the <code>?</code> before sending it anywhere.</p>
 </section>

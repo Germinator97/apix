@@ -62,7 +62,9 @@
   <p>Why a storage limit chased an entry out, or kept it out.</p>
 <p>Handed to <a href="../apix/CacheEvictionCallback.html">CacheEvictionCallback</a>. There is no value for an entry <em>you</em>
 removed: <code>remove()</code>, <code>clear()</code> and the invalidations of <code>CacheInterceptor</code>
-are not reported, so what the callback counts is the pressure on the cache.</p>
+are not reported, so what the callback counts is the pressure on the cache.
+One exception, with <code>FileCacheStorage</code>: an entry you remove while a limit is
+evicting it may still be reported.</p>
 </section>
 
 

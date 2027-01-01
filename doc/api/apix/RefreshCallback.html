@@ -67,7 +67,7 @@ then call <a href="../apix/TokenProvider/saveTokens.html">TokenProvider.saveToke
 <code>false</code>.</strong> <code>false</code> always ends the session; an exception is read the way the
 refresh of <code>refreshEndpoint</code> is, so a server that is down does not sign the
 user out — see <a href="../apix/OnAuthFailureCallback.html">OnAuthFailureCallback</a>.</p>
-<p>Prefer a <a href="https://pub.dev/documentation/dio/5.11.1/dio/Dio-class.html">Dio</a> of your own for the refresh call. Sent through the client
+<p>Prefer a <a href="https://pub.dev/documentation/dio/5.12.0/dio/Dio-class.html">Dio</a> of your own for the refresh call. Sent through the client
 being refreshed it works, but carries the expired token, and a <code>401</code> it
 receives is handed back to you as it is instead of starting a refresh.</p>
 <p>The user may sign out while this runs, and only you can tell: apix checks it
