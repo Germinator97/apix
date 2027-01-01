@@ -280,9 +280,9 @@ void main() async {
     debugPrint('Created: ${created.name}');
 
     // (v2.3.0+) POST is not retried by default. Opt in per request with
-    // forceRetry() when the call is safe to replay — e.g. protected by an
-    // Idempotency-Key so the server collapses duplicates. The key alone would
-    // not have it replayed.
+    // forceRetryKey in `extra` when the call is safe to replay — e.g. protected
+    // by an Idempotency-Key so the server collapses duplicates. The
+    // Idempotency-Key alone would not have it replayed.
     final order = await client.postAndDecode(
       '/orders',
       {'quantity': 2},

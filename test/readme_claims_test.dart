@@ -179,6 +179,22 @@ void main() {
       );
     });
 
+    // `forceRetry()` is on `RequestOptions`, which a call on the client does not
+    // take: it takes `Options`. Both files named the method, next to code that
+    // passes the key.
+    test('the example names the retry opt-in a call can write', () {
+      final code = File('example/example.dart').readAsStringSync();
+      final exampleReadme = File('example/README.md').readAsStringSync();
+
+      expect(code, contains('Options(extra: {forceRetryKey: true})'),
+          reason: 'example.dart no longer forces a retry: this test and the '
+              'bullet of example/README.md describe code that is gone');
+      expect(exampleReadme, contains('`forceRetryKey` in `extra`'));
+      for (final text in [code, exampleReadme]) {
+        expect(text, isNot(contains('forceRetry()')));
+      }
+    });
+
     // The count is prose, so it cannot be interpolated. Derive the check
     // instead: whichever number is written has to match reality.
     test('the advertised number of config blocks matches the factory', () {
