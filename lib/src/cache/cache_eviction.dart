@@ -37,9 +37,9 @@ enum EvictionReason {
 /// directory, in two isolates for instance, may both report the same one.
 ///
 /// Reading the storage and removing from it are safe here. So is writing one
-/// entry of your own, always under the same key, fresh and within `maxBytes`.
-/// Never write back the entry reported, nor a new key each time: such a write
-/// evicts in turn and calls this again, over and over.
+/// entry of your own, always under the same key, fresh and within `maxBytes`,
+/// even when it is the one reported. Never write back any other entry reported,
+/// nor a new key each time: such a write can call this again, over and over.
 ///
 /// The key holds the query values of the request in clear, like every cache key:
 /// cut it at the `?` before sending it anywhere.

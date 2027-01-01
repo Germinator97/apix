@@ -836,9 +836,12 @@ On disk:
 `onEviction` is told of what a limit removed or refused, not of what you removed
 yourself (`clearCache()`, an invalidation). One exception, on disk: an entry you
 remove while a limit is evicting it may still be reported. The key it receives holds
-the query values in clear. It may read the storage or remove from it, but must not
-write back the entry it is told of: that evicts in turn and calls it again, over and
-over.
+the query values in clear.
+
+The callback may read the storage, remove from it, and write one entry of its own:
+always under the same key, fresh, and within `maxBytes`. It may write that one even
+when it is the entry reported. It must not write back any other entry reported, nor
+write under a new key each time: such a write can call it again, over and over.
 
 | `EvictionReason` | The entry |
 |------------------|-----------|
